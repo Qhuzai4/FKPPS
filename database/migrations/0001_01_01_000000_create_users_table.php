@@ -7,42 +7,47 @@ use Illuminate\Support\Facades\Schema;
 return new class extends Migration
 {
     /**
-     * Run the migrations for Module 1: User Management.
+     * Run the migrations for User Management Module.
      */
     public function up(): void
     {
-        // 1. Table User based on SDD Section 2.2.1
+        // 1. Users table
         Schema::create('users', function (Blueprint $table) {
-            $table->id('userID'); // PRIMARY KEY, AUTO_INCREMENT
-            $table->string('username', 50)->unique(); // UNIQUE, NOT NULL
-            $table->string('temp_password', 255)->nullable(); // Initial password
-            $table->string('new_password', 255)->nullable(); // Empty until first login
+            $table->engine = 'InnoDB';
 
-            // Defines user access level: 'Student', 'Lecturer', 'Manager'
-            $table->enum('role', ['Student', 'Lecturer', 'Manager']);
+            $table->bigIncrements('userID'); // Primary key
 
-            // Tracks validation status: 'Pending', 'Active', 'Rejected'
+            // Credentials
+            $table->string('username', 50)->unique(); // unique username
+            $table->string('temp_password', 255)->nullable(); // initial password
+            $table->string('new_password', 255)->nullable(); // empty until first login
+
+            // Role and account status
+            $table->enum('role', ['Student', 'Lecturer', 'Manager']); // user roles
             $table->enum('account_status', ['Pending', 'Active', 'Rejected'])->default('Pending');
 
-            $table->boolean('is_first_login')->default(true); // Flag for password change
+            // First login flag
+            $table->boolean('is_first_login')->default(true);
 
-            // Standard Laravel security and tracking
+            // Full name
+            $table->string('fullname');
+
+            // Laravel standard security and timestamps
             $table->rememberToken();
-            $table->timestamps(); // includes created_at
+            $table->timestamps(); // includes created_at & updated_at
         });
 
-        // 2. Table Password Reset Tokens (Necessary for user information recovery)
+        // 2. Password reset tokens table
         Schema::create('password_reset_tokens', function (Blueprint $table) {
             $table->string('email')->primary();
             $table->string('token');
             $table->timestamp('created_at')->nullable();
         });
 
-        // 3. Table Sessions (Supports concurrently connected users requirement)
+        // 3. Sessions table
         Schema::create('sessions', function (Blueprint $table) {
             $table->string('id')->primary();
-            // Linked to custom userID
-            $table->foreignId('user_id')->nullable()->index()->references('userID')->on('users');
+            $table->foreignId('user_id')->nullable()->constrained('users', 'userID')->onDelete('cascade');
             $table->string('ip_address', 45)->nullable();
             $table->text('user_agent')->nullable();
             $table->longText('payload');
@@ -55,8 +60,9 @@ return new class extends Migration
      */
     public function down(): void
     {
-        Schema::dropIfExists('users');
-        Schema::dropIfExists('password_reset_tokens');
+        // Drop in reverse order to avoid FK constraint errors
         Schema::dropIfExists('sessions');
+        Schema::dropIfExists('password_reset_tokens');
+        Schema::dropIfExists('users');
     }
 };
