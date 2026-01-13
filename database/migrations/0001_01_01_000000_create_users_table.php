@@ -29,8 +29,7 @@ return new class extends Migration
             // First login flag
             $table->boolean('is_first_login')->default(true);
 
-            // Full name
-            $table->string('fullname');
+            
 
             // Laravel standard security and timestamps
             $table->rememberToken();
