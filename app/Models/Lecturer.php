@@ -32,4 +32,10 @@ class Lecturer extends Model
     {
         return $this->hasMany(Student::class, 'lecturerID', 'lecturerID');
     }
+
+    // Relationship to User
+    public function user()
+    {
+        return $this->belongsTo(User::class, 'userID', 'userID');
+    }
 }

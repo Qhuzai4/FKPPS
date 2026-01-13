@@ -7,14 +7,11 @@ use App\Http\Controllers\RegistrationController;
 use App\Http\Controllers\ManagerController;
 use App\Http\Controllers\StudentController;
 use App\Http\Controllers\LecturerController;
+use App\Http\Controllers\ProfileController;
+use App\Http\Controllers\PasswordResetController;
+use App\Http\Controllers\ExaminerController;
 
-/*
-|--------------------------------------------------------------------------
-| Web Routes for FK Postgraduate Presentation System
-|--------------------------------------------------------------------------
-*/
-
-// --- 1. Public Routes (Login & Selection) ---
+// --- 1. Public Routes ---
 Route::get('/', function () {
     return redirect()->route('login');
 });
@@ -25,78 +22,103 @@ Route::get('/login', function () {
 
 Route::post('/login', [AuthenticationController::class, 'login'])->name('login.post');
 
-// --- 2. Registration Routes (Module 1) ---
+// --- 2. Public Registration Routes (Module 1) ---
 Route::prefix('register')->group(function () {
-    // Student Registration
+    // Note: Controller uses showStudentForm & showLecturerForm
     Route::get('/student', [RegistrationController::class, 'showStudentForm'])->name('register.student');
     Route::post('/student', [RegistrationController::class, 'registerStudent'])->name('register.student.post');
 
-    // Lecturer Registration
     Route::get('/lecturer', [RegistrationController::class, 'showLecturerForm'])->name('register.lecturer');
     Route::post('/lecturer', [RegistrationController::class, 'registerLecturer'])->name('register.lecturer.post');
 });
 
-// --- 3. Authenticated Routes (Requires Login) ---
+// --- 3. Authenticated Routes ---
 Route::middleware(['auth'])->group(function () {
 
-    // First Time Login Security Flow
-    Route::get('/change-password', function () {
-        return view('auth.change-password');
-    })->name('password.change');
+    Route::post('/logout', function () {
+        Auth::logout();
+        return redirect('/login');
+    })->name('logout');
 
-    Route::post('/change-password', [AuthenticationController::class, 'updateFirstPassword'])
-        ->name('password.update.first');
+    // Profile Management
+    Route::get('/profile', [ProfileController::class, 'show'])->name('profile.show');
+    Route::post('/profile/update', [ProfileController::class, 'update'])->name('profile.update');
 
-    // --- 4. Role-Based Dashboards ---
+    // --- 4. Role-Based Dashboards (Fixed Gates) ---
 
     // Manager Dashboard & Approvals
     Route::middleware(['can:access-manager'])->prefix('manager')->group(function () {
         Route::get('/dashboard', [ManagerController::class, 'dashboard'])->name('manager.dashboard');
         Route::get('/approvals', [ManagerController::class, 'index'])->name('manager.approvals');
         Route::post('/approve/{userID}', [ManagerController::class, 'approveUser'])->name('manager.approve');
+
+        // Reporting
+        Route::get('/report', [ManagerController::class, 'report'])->name('manager.report');
+
+        // Module 1 specific download (Registration)
+        Route::get('/report/module-1/download', [ManagerController::class, 'downloadModule1Report'])
+            ->name('manager.report.download_m1');
+
+        // Module 4 specific download (Evaluation)
+        Route::get('/report/module-4/download', [ManagerController::class, 'downloadModule4Report'])
+            ->name('manager.report.download_m4');
+
+        Route::get('/manager/examiner-proposals', [ManagerController::class, 'viewExaminerProposals'])->name('manager.proposals.view');
+        Route::get('/examiner-approvals', [ManagerController::class, 'examinerApprovals'])->name('manager.examiner_approvals');
+        Route::get('/examiner-requests', [ManagerController::class, 'viewExaminerProposals'])->name('manager.proposals.view');
+        Route::post('/approve-examiner/{id}', [ManagerController::class, 'approveExaminer'])->name('manager.proposals.approve');
+        Route::get('/manager/examiner-approvals', [ManagerController::class, 'examinerApprovals'])->name('manager.examiner_approvals');
+        Route::post('/manager/finalize-examiner/{id}', [ManagerController::class, 'finalizeExaminer'])->name('manager.finalize_examiner');
     });
 
-    // Lecturer Dashboard
-    Route::middleware(['can:access-lecturer'])->prefix('lecturer')->group(function () {
-        Route::get('/dashboard', function () {
-            return view('lecturer.dashboard');
-        })->name('lecturer.dashboard');
-    });
-
-    // Student Dashboard
-    Route::middleware(['can:access-student'])->prefix('student')->group(function () {
-        Route::get('/dashboard', function () {
-            return view('student.dashboard');
-        })->name('student.dashboard');
-    });
-
-    // Logout
-    Route::post('/logout', function () {
-        Auth::logout();
-        return redirect('/login');
-    })->name('logout');
-
-    // Lecturer Dashboard
+    // Lecturer Menu Functions
     Route::middleware(['auth', 'can:access-lecturer'])->prefix('lecturer')->group(function () {
         Route::get('/dashboard', [LecturerController::class, 'dashboard'])->name('lecturer.dashboard');
+        Route::get('/supervisees', [LecturerController::class, 'supervisees'])->name('lecturer.supervisees');
+        Route::get('/submissions', [LecturerController::class, 'submissions'])->name('lecturer.submissions');
+        Route::get('/assessments', [LecturerController::class, 'assessments'])->name('lecturer.assessments');
+        Route::post('/propose-examiner/{scheduleID}', [LecturerController::class, 'proposeToExamine'])->name('lecturer.propose');
+        Route::post('/supervisor/approve-nominate/{id}', [LecturerController::class, 'approveAndNominate'])->name('supervisor.approve');
+        Route::post('/lecturer/approve-nomination', [LecturerController::class, 'approveNomination'])->name('lecturer.approve_nomination');
     });
 
-    // Student Dashboard
+    // Examiner Menu Functions
+    Route::middleware(['auth', 'lecturer:Lecturer'])->prefix('examiner')->group(function () {
+
+        // 1. Dashboard (Main Page)
+        Route::get('/dashboard', [ExaminerController::class, 'index'])->name('examiner.index');
+
+        // 2. Evaluation Form (GET)
+        // Accessible via: /examiner/evaluate/{id}
+        Route::get('/evaluate/{id}', [ExaminerController::class, 'evaluate'])->name('examiner.evaluate');
+
+        // 3. Store Marking Logic (POST)
+        // Accessible via: /examiner/store-marking
+        Route::post('/store-marking', [ExaminerController::class, 'storeMarking'])->name('examiner.store_marking');
+    });
+
+    // Student Menu Functions
     Route::middleware(['auth', 'can:access-student'])->prefix('student')->group(function () {
         Route::get('/dashboard', [StudentController::class, 'dashboard'])->name('student.dashboard');
+        Route::get('/research-progress', [StudentController::class, 'progress'])->name('student.progress');
+        Route::get('/schedule', [StudentController::class, 'schedule'])->name('student.schedule');
+        Route::get('/results', [StudentController::class, 'results'])->name('student.results');
+        // Page to view progress and upload files
+        Route::get('/student/progress', [StudentController::class, 'progress'])->name('student.progress');
+
+        // Logic to save the uploaded presentation
+        Route::post('/student/submit-presentation', [StudentController::class, 'storeSubmission'])->name('student.submit_presentation');
+        Route::post('/submission/revision/{id}', [StudentController::class, 'storeRevision'])->name('student.submit_revision');
     });
 
-    // Show the change password page
     Route::get('/change-password', function () {
         return view('auth.change-password');
-    })->middleware(['auth'])->name('password.change');
+    })->name('password.change');
 
-    // Handle the form submission
     Route::post('/change-password', [AuthenticationController::class, 'updateFirstPassword'])
-        ->middleware(['auth'])
         ->name('password.update.first');
-
-    // Lecturer Registration Routes
-    Route::get('/register-lecturer', [RegistrationController::class, 'showLecturerForm'])->name('register.lecturer');
-    Route::post('/register-lecturer', [RegistrationController::class, 'registerLecturer'])->name('register.lecturer.post');
 });
+
+// Password Reset Routes
+Route::get('password/reset', [PasswordResetController::class, 'showLinkRequestForm'])->name('password.request');
+Route::post('password/email', [PasswordResetController::class, 'sendResetLink'])->name('password.email');

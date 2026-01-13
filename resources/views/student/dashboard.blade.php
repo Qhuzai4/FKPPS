@@ -1,35 +1,45 @@
 @extends('layouts.app')
 
 @section('content')
-<div class="mb-8">
-    <h1 class="text-3xl font-extrabold text-gray-900">Student Dashboard</h1>
-    <p class="text-gray-600">Manage your postgraduate presentation progress.</p>
-</div>
-
-<div class="grid grid-cols-1 md:grid-cols-2 gap-8">
-    <div class="bg-white rounded-2xl shadow-sm p-6 border border-gray-100">
-        <h3 class="text-lg font-bold mb-4 flex items-center">
-            <i class="fa-solid fa-id-card text-blue-500 mr-2"></i> My Academic Profile
-        </h3>
-        <div class="space-y-3 text-sm text-gray-700">
-            <p><span class="font-semibold">Name:</span> {{ $student->studentName }}</p>
-            <p><span class="font-semibold">Matric ID:</span> {{ $student->studentID }}</p>
-            <p><span class="font-semibold">Program:</span> {{ $student->program->programName }}</p>
-            <p><span class="font-semibold">Supervisor:</span> {{ $student->supervisor->lecturerName }}</p>
-        </div>
+<div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+    <div class="mb-8">
+        <h1 class="text-3xl font-extrabold text-slate-800 tracking-tight">Student Dashboard</h1>
+        <p class="text-slate-500 font-medium">Welcome, {{ $student->studentName }}. View your academic status below.</p>
     </div>
 
-    <div class="bg-white rounded-2xl shadow-sm p-6 border border-gray-100">
-        <h3 class="text-lg font-bold mb-4 flex items-center">
-            <i class="fa-solid fa-bolt text-yellow-500 mr-2"></i> Quick Actions
-        </h3>
-        <div class="grid grid-cols-1 gap-3">
-            <button class="w-full py-2 bg-blue-50 text-blue-700 rounded-lg font-medium hover:bg-blue-100 transition">
-                View Presentation Schedule
-            </button>
-            <button class="w-full py-2 bg-purple-50 text-purple-700 rounded-lg font-medium hover:bg-purple-100 transition">
-                Submit Research Progress
-            </button>
+    <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+        <div class="bg-white p-6 rounded-2xl shadow-sm border border-slate-200">
+            <div class="flex items-center gap-4 mb-6">
+                <div class="bg-indigo-50 text-indigo-600 p-3 rounded-xl">
+                    <i class="fa-solid fa-user-graduate text-xl"></i>
+                </div>
+                <div>
+                    <p class="text-[10px] font-black text-slate-400 uppercase tracking-widest">Matric ID</p>
+                    <p class="text-sm font-bold text-slate-700">{{ $student->studentID }}</p>
+                </div>
+            </div>
+
+            <div class="space-y-4">
+                <div>
+                    <p class="text-[10px] font-black text-slate-400 uppercase tracking-widest mb-1">Program</p>
+                    <p class="text-xs font-bold text-slate-600">{{ $student->program->programName ?? 'Postgraduate Studies' }}</p>
+                </div>
+                <div>
+                    <p class="text-[10px] font-black text-slate-400 uppercase tracking-widest mb-1">Supervisor</p>
+                    <p class="text-xs font-bold text-slate-600">{{ $student->lecturer->lecturerName ?? 'Not Assigned' }}</p>
+                </div>
+            </div>
+        </div>
+
+        <div class="lg:col-span-2 bg-slate-800 rounded-2xl shadow-lg p-8 relative overflow-hidden flex items-center">
+            <div class="relative z-10">
+                <h2 class="text-white text-xl font-bold mb-2">Ready to submit your progress?</h2>
+                <p class="text-slate-400 text-sm max-w-md mb-6">Keep your supervisor updated by uploading your latest research documents in the Progress module.</p>
+                <a href="{{ route('student.progress') }}" class="bg-indigo-600 text-white px-6 py-2.5 rounded-xl text-xs font-bold uppercase tracking-widest hover:bg-indigo-500 transition shadow-md inline-block">
+                    Go to Research Progress
+                </a>
+            </div>
+            <i class="fa-solid fa-file-arrow-up absolute -right-4 -bottom-4 text-white opacity-5 text-9xl -rotate-12"></i>
         </div>
     </div>
 </div>

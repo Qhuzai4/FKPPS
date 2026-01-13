@@ -1,9 +1,19 @@
 @extends('layouts.app')
 
 @section('content')
-<div class="mb-8">
-    <h1 class="text-3xl font-extrabold text-gray-900">Manager Dashboard</h1>
-    <p class="text-gray-600">Overview of the Postgraduate System registrations and presentation status.</p>
+<div class="flex justify-between items-center mb-8">
+    <div>
+        <h1 class="text-2xl font-bold text-slate-800 tracking-tight">Manager Dashboard</h1>
+        <p class="text-sm text-slate-500">Overview of the Postgraduate System registrations and presentation status.</p>
+    </div>
+
+    <div class="flex gap-3">
+        <a href="{{ route('manager.report') }}"
+        class="inline-flex items-center px-4 py-2 bg-indigo-600 text-white text-sm font-bold rounded-xl hover:bg-indigo-700 transition shadow-md">
+            <i class="fa-solid fa-chart-line mr-2"></i>
+            View Full Reports
+        </a>
+    </div>
 </div>
 
 <div class="grid grid-cols-1 md:grid-cols-3 gap-6">

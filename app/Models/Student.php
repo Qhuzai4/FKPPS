@@ -8,7 +8,7 @@ class Student extends Model
 {
     protected $table = 'students';
     protected $primaryKey = 'studentID';
-    public $incrementing = false; // Because IDs are strings like 'PC21001'
+    public $incrementing = false;
     protected $keyType = 'string';
 
     protected $fillable = [

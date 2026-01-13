@@ -19,6 +19,11 @@
         </div>
 
         <div class="bg-white p-10 rounded-2xl shadow-xl border border-slate-200">
+            @if(session('success'))
+                <div class="mb-6 p-4 bg-green-50 border-l-4 border-green-500 text-green-700 text-sm">
+                    <i class="fa-solid fa-check-circle mr-2"></i> {{ session('success') }}
+                </div>
+            @endif
             @if(session('error'))
                 <div class="mb-6 p-4 bg-red-50 border-l-4 border-red-500 text-red-700 text-sm">
                     <i class="fa-solid fa-circle-exclamation mr-2"></i> {{ session('error') }}
@@ -40,23 +45,24 @@
                         </div>
                     </div>
 
-                    <div>
-                        <label class="block text-sm font-semibold text-slate-700 mb-2">Password</label>
-                        <div class="relative">
-                            <span class="absolute inset-y-0 left-0 pl-3 flex items-center text-slate-400">
-                                <i class="fa-solid fa-lock text-sm"></i>
-                            </span>
-                            <input type="password" name="password" required
-                                class="w-full pl-10 pr-4 py-3 border border-slate-300 rounded-xl focus:ring-2 focus:ring-blue-500 focus:border-transparent outline-none transition"
-                                placeholder="••••••••">
+                    <div class="space-y-2">
+                        <div class="flex justify-between items-center">
+                            <label class="block text-sm font-semibold text-slate-700">Password</label>
+
+
                         </div>
+                        <input type="password" name="password" required
+                            class="w-full px-4 py-2 border border-slate-300 rounded-xl focus:ring-2 focus:ring-indigo-500 outline-none transition">
+                            <a href="{{ route('password.request') }}" class="text-xs text-indigo-600 hover:text-indigo-800 transition">
+                                Forgot Password?
+                            </a>
                     </div>
 
-                    <button type="submit" class="w-full bg-blue-600 hover:bg-blue-700 text-white font-bold py-3 px-4 rounded-xl shadow-md hover:shadow-lg transition transform active:scale-[0.98]">
-                        Sign In
-                    </button>
-                </div>
-            </form>
+                    <div class="pt-4">
+                        <button type="submit" class="w-full py-3 bg-indigo-600 hover:bg-indigo-700 text-white font-bold rounded-xl shadow-lg transition duration-200">
+                            Login
+                        </button>
+                    </div>
 
             <div class="mt-8 pt-6 border-t border-slate-100 text-center">
                 <p class="text-sm text-slate-500 mb-3">Don't have an account yet?</p>
@@ -73,7 +79,7 @@
         </div>
 
         <p class="text-center text-slate-400 text-xs mt-8">
-            &copy; 2025 Faculty of Computing | Universiti Malaysia Pahang Al-Sultan Abdullah
+            &copy; 2026 Faculty of Computing | Universiti Malaysia Pahang Al-Sultan Abdullah
         </p>
     </div>
 

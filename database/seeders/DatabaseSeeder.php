@@ -58,5 +58,10 @@ class DatabaseSeeder extends Seeder
             'lecturerType' => 'both',
             'expertise' => 'Software Requirements'
         ]);
+
+        $this->call([
+            PresentationScheduleSeeder::class, // Run first to provide schedule slots
+            Module2DummySeeder::class,        // Run second to link data to those slots
+        ]);
     }
 }

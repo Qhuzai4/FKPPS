@@ -20,21 +20,25 @@
                 <div>
                     <label class="block text-sm font-semibold text-slate-700 mb-2">Full Name</label>
                     <input type="text" name="studentName" required class="w-full px-4 py-2 border rounded-xl focus:ring-2 focus:ring-blue-500 outline-none" placeholder="John Doe">
+                    @error('studentName') <span class="text-red-500 text-sm">{{ $message }}</span> @enderror
                 </div>
 
                 <div>
                     <label class="block text-sm font-semibold text-slate-700 mb-2">Matric ID</label>
                     <input type="text" name="studentID" required class="w-full px-4 py-2 border rounded-xl focus:ring-2 focus:ring-blue-500 outline-none" placeholder="PC21001">
+                    @error('studentID') <span class="text-red-500 text-sm">{{ $message }}</span> @enderror
                 </div>
 
                 <div>
-                    <label class="block text-sm font-semibold text-slate-700 mb-2">University Email</label>
-                    <input type="email" name="studentEmail" required class="w-full px-4 py-2 border rounded-xl focus:ring-2 focus:ring-blue-500 outline-none" placeholder="student@umpsa.edu.my">
+                    <label class="block text-sm font-semibold text-slate-700 mb-2">Email</label>
+                    <input type="email" name="studentEmail" required class="w-full px-4 py-2 border rounded-xl focus:ring-2 focus:ring-blue-500 outline-none" placeholder="john@gmail.com">
+                    @error('studentEmail') <span class="text-red-500 text-sm">{{ $message }}</span> @enderror
                 </div>
 
                 <div>
                     <label class="block text-sm font-semibold text-slate-700 mb-2">Preferred Username</label>
                     <input type="text" name="username" required class="w-full px-4 py-2 border rounded-xl focus:ring-2 focus:ring-blue-500 outline-none" placeholder="johndoe99">
+                    @error('username') <span class="text-red-500 text-sm">{{ $message }}</span> @enderror
                 </div>
 
                 <div>
@@ -45,6 +49,7 @@
                             <option value="{{ $program->programID }}">{{ $program->programName }}</option>
                         @endforeach
                     </select>
+                    @error('programID') <span class="text-red-500 text-sm">{{ $message }}</span> @enderror
                 </div>
 
                 <div>
@@ -55,6 +60,7 @@
                             <option value="{{ $lecturer->lecturerID }}">{{ $lecturer->lecturerName }}</option>
                         @endforeach
                     </select>
+                    @error('lecturerID') <span class="text-red-500 text-sm">{{ $message }}</span> @enderror
                 </div>
             </div>
 

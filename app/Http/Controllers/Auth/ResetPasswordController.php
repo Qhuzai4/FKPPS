@@ -1,29 +1,49 @@
 <?php
 
-namespace App\Http\Controllers\Auth;
+namespace App\Http\Controllers;
 
-use App\Http\Controllers\Controller;
-use Illuminate\Foundation\Auth\ResetsPasswords;
+use App\Models\User;
+use App\Models\Student;
+use App\Models\Lecturer;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\Mail;
+use Illuminate\Support\Str;
+use App\Mail\PasswordResetMail;
 
-class ResetPasswordController extends Controller
+class PasswordResetController extends Controller
 {
-    /*
-    |--------------------------------------------------------------------------
-    | Password Reset Controller
-    |--------------------------------------------------------------------------
-    |
-    | This controller is responsible for handling password reset requests
-    | and uses a simple trait to include this behavior. You're free to
-    | explore this trait and override any methods you wish to tweak.
-    |
-    */
+    public function showLinkRequestForm()
+    {
+        return view('auth.passwords.email');
+    }
 
-    use ResetsPasswords;
+    public function sendResetLink(Request $request)
+    {
+        $request->validate(['email' => 'required|email']);
 
-    /**
-     * Where to redirect users after resetting their password.
-     *
-     * @var string
-     */
-    protected $redirectTo = '/home';
+        // Check in Student or Lecturer tables for the email
+        $student = Student::where('studentEmail', $request->email)->first();
+        $lecturer = Lecturer::where('lecturerEmail', $request->email)->first();
+
+        $profile = $student ?? $lecturer;
+
+        if (!$profile) {
+            return back()->with('error', 'We could not find a user with that email address.');
+        }
+
+        /** @var \App\Models\User $user */
+        $user = $profile->user;
+
+        // For this project, we'll send a temporary reset password to keep it simple
+        $newTempPassword = Str::random(8);
+        $user->update([
+            'temp_password' => Hash::make($newTempPassword),
+            'is_first_login' => true // Force them to change it again on login
+        ]);
+
+        Mail::to($request->email)->send(new PasswordResetMail($user, $newTempPassword));
+
+        return back()->with('success', 'A new temporary password has been sent to your email.');
+    }
 }

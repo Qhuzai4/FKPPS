@@ -6,6 +6,13 @@ use App\Models\User;
 use App\Models\Student;
 use App\Models\Lecturer;
 use Illuminate\Http\Request;
+use App\Mail\RegistrationApproved;
+use Illuminate\Support\Facades\Mail;
+use Illuminate\Support\Facades\Auth;
+use Barryvdh\DomPDF\Facade\Pdf;
+use App\Models\ExaminerProposal;
+use Carbon\Carbon;
+
 
 class ManagerController extends Controller
 {
@@ -17,16 +24,220 @@ class ManagerController extends Controller
 
     public function index()
     {
+        // Fetch users waiting for approval
         $pendingUsers = User::where('account_status', 'Pending')->get();
+
         return view('manager.approvals', compact('pendingUsers'));
     }
 
+
     public function approveUser($userID)
     {
-        /** @var \App\Models\User $user */
         $user = User::findOrFail($userID);
         $user->update(['account_status' => 'Active']);
 
-        return redirect()->route('manager.approvals')->with('success', 'Account activated successfully.');
+        $recipientEmail = null;
+
+        if ($user->role === 'Student') {
+            // Safe check: Only access studentEmail if the relationship exists
+            if ($user->student) {
+                $recipientEmail = $user->student->studentEmail;
+            } else {
+                return back()->with('error', 'Student profile missing for ' . $user->username);
+            }
+        } elseif ($user->role === 'Lecturer') {
+            if ($user->lecturer) {
+                $recipientEmail = $user->lecturer->lecturerEmail;
+            } else {
+                return back()->with('error', 'Lecturer profile missing for ' . $user->username);
+            }
+        }
+
+        if ($recipientEmail) {
+            Mail::to($recipientEmail)->send(new RegistrationApproved($user));
+        }
+
+        return back()->with('success', 'Account activated and email notification has been sent.');
+    }
+
+    public function report()
+    {
+        /** @var \App\Models\User $user */
+        $user = Auth::user();
+
+        // Module 1 Stats
+        $stats = [
+            'total_students' => \App\Models\Student::count(),
+            'total_lecturers' => \App\Models\Lecturer::count(),
+            'pending_approvals' => \App\Models\User::where('account_status', 'Pending')->count(),
+            'active_users' => \App\Models\User::where('account_status', 'Active')->count(),
+        ];
+
+        // Fetching basic data for Module 1 tables
+        $lecturers = \App\Models\Lecturer::with('user')->get();
+        $students = \App\Models\Student::with('user')->get();
+
+        // --- MODULE 4: EVALUATION REPORT DATA ---
+        // Fetch all evaluations with their related student and examiner data
+        $allEvaluations = \App\Models\Evaluation::with(['submission.student', 'examiner'])
+            ->latest()
+            ->get();
+
+        // Filter into two distinct collections
+        $completedPresentations = $allEvaluations->where('status', 'Completed');
+        $scheduledPresentations = $allEvaluations->where('status', 'Pending');
+
+        return view('manager.report', compact(
+            'stats',
+            'lecturers',
+            'students',
+            'completedPresentations',
+            'scheduledPresentations'
+        ));
+    }
+
+    // Module 1: Registration PDF
+    public function downloadModule1Report()
+    {
+        // 1. Get exact status counts from the 'users' table
+        $statusCounts = [
+            'active' => \App\Models\User::where('account_status', 'Active')->count(),
+            'pending' => \App\Models\User::where('account_status', 'Pending')->count(),
+        ];
+
+        // 2. Define general metadata for the report
+        $stats = [
+            'total_students' => \App\Models\Student::count(),
+            'total_lecturers' => \App\Models\Lecturer::count(),
+            'recent_count' => \App\Models\User::where('created_at', '>=', now()->subDays(30))->count(),
+            'period_days' => 30
+        ];
+
+        // 3. Fetch Recent Registrations (All statuses, showing newest first)
+        $recentUsers = \App\Models\User::where('created_at', '>=', now()->subDays(30))
+            ->with(['student', 'lecturer'])
+            ->orderBy('created_at', 'desc')
+            ->get();
+
+        // 4. Fetch Full Directories - FILTERED FOR ACTIVE ONLY
+        // This removes pending users from the final list
+        $lecturers = \App\Models\Lecturer::whereHas('user', function ($query) {
+            $query->where('account_status', 'Active');
+        })->get();
+
+        $students = \App\Models\Student::whereHas('user', function ($query) {
+            $query->where('account_status', 'Active');
+        })->get();
+
+        // 5. Generate and download the PDF
+        $pdf = \Barryvdh\DomPDF\Facade\Pdf::loadView('manager.report_m1_pdf', compact(
+            'statusCounts',
+            'stats',
+            'recentUsers',
+            'lecturers',
+            'students'
+        ));
+
+        return $pdf->download('FKPPS_Approved_Registration_Report.pdf');
+    }
+
+    // Module 4: Evaluation PDF
+    public function downloadModule4Report()
+    {
+        $allEvaluations = \App\Models\Evaluation::with(['submission.student', 'examiner'])
+            ->latest()
+            ->get();
+
+        $completed = $allEvaluations->where('status', 'Completed');
+        $pending = $allEvaluations->where('status', 'Pending');
+
+        // Use the new evaluation-focused template for Module 4
+        $pdf = Pdf::loadView('manager.report_m4_pdf', compact('completed', 'pending'));
+        return $pdf->download('FKPPS_Module4_Evaluation_Report.pdf');
+    }
+
+    /**
+     * Display all pending examiner proposals
+     */
+    public function viewExaminerProposals()
+    {
+        // Fetch proposals with related lecturer and schedule data
+        $proposals = ExaminerProposal::with(['lecturer'])
+            ->where('status', 'Pending')
+            ->get();
+
+        return view('manager.examiner-proposals', compact('proposals'));
+    }
+
+    /**
+     * Approve a proposal and update the status
+     */
+    public function approveExaminer($proposalID)
+    {
+        $proposal = ExaminerProposal::findOrFail($proposalID);
+
+        $proposal->update([
+            'status' => 'Approved'
+        ]);
+
+        return redirect()->back()->with('success', 'Lecturer has been officially appointed as an Examiner for this session.');
+    }
+
+    public function examinerApprovals()
+    {
+        // Fetch proposals with related lecturer and session data
+        // Added 'session' relationship to prevent the "property type on null" error
+        $proposals = \App\Models\ExaminerProposal::with(['lecturer', 'session.student'])
+            ->where('status', 'Pending')
+            ->get();
+
+        // Ensure this matches your file: resources/views/manager/examiner_approvals.blade.php
+        return view('manager.examiner_approvals', compact('proposals'));
+    }
+
+    public function finalizeExaminer($id)
+    {
+        // 1. Fetch the proposal with its relationships
+        $proposal = \App\Models\ExaminerProposal::with('submission')->findOrFail($id);
+
+        // 2. Ensure the submission exists
+        if ($proposal->submission) {
+
+            // 3. Create the official Evaluation record for Module 4
+            \App\Models\Evaluation::create([
+                'submission_id' => $proposal->submission_id,
+                'examiner_id'   => $proposal->lecturerID,
+                'status'        => 'Pending' // This makes the "Start Evaluation" button appear
+            ]);
+
+            // 4. Update the Proposal status to 'Approved'
+            $proposal->update(['status' => 'Approved']);
+
+            // 5. IMPORTANT: Update the Student's submission status to 'Evaluating'
+            $proposal->submission->update(['status' => 'Evaluating']);
+
+            return redirect()->back()->with('success', 'Examiner appointed. The student is now in the Evaluation phase.');
+        }
+
+        return redirect()->back()->with('error', 'Could not find the associated student submission.');
+    }
+
+    public function viewSummary($submission_id)
+    {
+        $submission = \App\Models\PresentationSubmission::with(['student', 'evaluations.examiner'])
+            ->findOrFail($submission_id);
+
+        // Filter only completed evaluations for calculation
+        $evaluations = $submission->evaluations->where('status', 'Completed');
+
+        // Logic for Pre-Viva (PV-01) Average Score calculation
+        $totalScores = [];
+        foreach ($evaluations as $eval) {
+            $totalScores[] = collect($eval->marking_data)->filter(fn($v, $k) => str_contains($k, '_score'))->sum();
+        }
+
+        $averageScore = count($totalScores) > 0 ? array_sum($totalScores) / count($totalScores) : 0;
+
+        return view('manager.summary_report', compact('submission', 'evaluations', 'averageScore'));
     }
 }
