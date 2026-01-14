@@ -72,7 +72,7 @@
                     </a>
                     <span class="text-slate-300">|</span>
                     <a href="{{ route('register.lecturer') }}" class="text-blue-600 hover:text-blue-800 text-sm font-bold flex items-center">
-                        <i class="fa-solid fa-chalkboard-user mr-1"></i> Staff
+                        <i class="fa-solid fa-chalkboard-user mr-1"></i> Lecturer
                     </a>
                 </div>
             </div>

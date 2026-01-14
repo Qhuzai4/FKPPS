@@ -65,7 +65,7 @@ class ManagerController extends Controller
         /** @var \App\Models\User $user */
         $user = Auth::user();
 
-        // Module 1 Stats
+        // 1. Module 1 Stats
         $stats = [
             'total_students' => \App\Models\Student::count(),
             'total_lecturers' => \App\Models\Lecturer::count(),
@@ -73,22 +73,33 @@ class ManagerController extends Controller
             'active_users' => \App\Models\User::where('account_status', 'Active')->count(),
         ];
 
-        // Fetching basic data for Module 1 tables
-        $lecturers = \App\Models\Lecturer::with('user')->get();
-        $students = \App\Models\Student::with('user')->get();
+        // 2. Fix for Undefined variable $count
+        $count = $stats['total_students'] + $stats['total_lecturers'];
 
-        // --- MODULE 4: EVALUATION REPORT DATA ---
-        // Fetch all evaluations with their related student and examiner data
-        $allEvaluations = \App\Models\Evaluation::with(['submission.student', 'examiner'])
+        // 3. Fetch Full Directories for Module 1
+        $lecturers = \App\Models\Lecturer::whereHas('user', function ($query) {
+            $query->where('account_status', 'Active');
+        })->with('user')->get();
+
+        $students = \App\Models\Student::whereHas('user', function ($query) {
+            $query->where('account_status', 'Active');
+        })->with('user')->get();
+
+        // 4. --- MODULE 4: EVALUATION DATA ---
+        // Fetch ALL evaluations to fix Undefined variable $reports
+        $reports = \App\Models\Evaluation::with(['submission.student', 'examiner'])
             ->latest()
             ->get();
 
-        // Filter into two distinct collections
-        $completedPresentations = $allEvaluations->where('status', 'Completed');
-        $scheduledPresentations = $allEvaluations->where('status', 'Pending');
+        // Filter for the smaller overview tables
+        $completedPresentations = $reports->where('status', 'Completed');
+        $scheduledPresentations = $reports->where('status', 'Pending');
 
+        // 5. Pass all variables to the view
         return view('manager.report', compact(
             'stats',
+            'count', // Fixed error 1
+            'reports', // Fixed error 2
             'lecturers',
             'students',
             'completedPresentations',
