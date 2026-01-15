@@ -8,7 +8,7 @@ use Illuminate\Mail\Mailable;
 use Illuminate\Queue\SerializesModels;
 
 // 2. Add "implements ShouldQueue" to the class
-class PasswordResetMail extends Mailable implements ShouldQueue
+class PasswordResetMail extends Mailable
 {
     use Queueable, SerializesModels;
 
