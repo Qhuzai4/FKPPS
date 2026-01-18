@@ -124,4 +124,6 @@ class LecturerController extends Controller
 
         return redirect()->back()->with('success', 'Examiner officially appointed.');
     }
+
+    
 }

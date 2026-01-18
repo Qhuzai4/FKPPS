@@ -41,6 +41,20 @@
             </div>
             <i class="fa-solid fa-file-arrow-up absolute -right-4 -bottom-4 text-white opacity-5 text-9xl -rotate-12"></i>
         </div>
+
+        <!-- New Student Schedule Card -->
+        <div class="lg:col-span-1 bg-white rounded-2xl shadow-sm border border-gray-200 p-6 hover:shadow-md transition mt-6">
+            <div class="flex items-center justify-between mb-4">
+                <div class="bg-indigo-100 p-3 rounded-lg text-indigo-600 text-2xl">
+                    <i class="fa-solid fa-calendar-days"></i>
+                </div>
+            </div>
+            <h3 class="text-gray-500 text-sm font-medium uppercase tracking-wider">My Schedules</h3>
+            <p class="text-gray-500 text-sm mt-2">View all your upcoming schedules, including supervisors, venues, and times.</p>
+            <a href="{{ route('student.index') }}" class="mt-4 w-full inline-flex justify-center items-center px-4 py-2 bg-indigo-600 text-white rounded-lg hover:bg-indigo-700 transition font-medium">
+                Go to Schedules
+            </a>
+        </div>
     </div>
 </div>
 @endsection
