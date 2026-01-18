@@ -196,35 +196,32 @@ class ManagerController extends Controller
 
     public function examinerApprovals()
     {
-        // Fetch proposals with related lecturer and session data
-        // Added 'session' relationship to prevent the "property type on null" error
-        $proposals = \App\Models\ExaminerProposal::with(['lecturer', 'session.student'])
+        // FIX: Use 'submission.student' instead of 'session.student'
+        $proposals = \App\Models\ExaminerProposal::with(['lecturer', 'submission.student'])
             ->where('status', 'Pending')
             ->get();
 
-        // Ensure this matches your file: resources/views/manager/examiner_approvals.blade.php
         return view('manager.examiner_approvals', compact('proposals'));
     }
 
     public function finalizeExaminer($id)
     {
-        // 1. Fetch the proposal with its relationships
+        // 1. Fetch the proposal
         $proposal = \App\Models\ExaminerProposal::with('submission')->findOrFail($id);
 
-        // 2. Ensure the submission exists
         if ($proposal->submission) {
-
-            // 3. Create the official Evaluation record for Module 4
+            // 2. Create the Evaluation record for Module 4
             \App\Models\Evaluation::create([
                 'submission_id' => $proposal->submission_id,
                 'examiner_id'   => $proposal->lecturerID,
-                'status'        => 'Pending' // This makes the "Start Evaluation" button appear
+                'status'        => 'Pending'
             ]);
 
-            // 4. Update the Proposal status to 'Approved'
+            // 3. Update Proposal status to 'Approved'
             $proposal->update(['status' => 'Approved']);
 
-            // 5. IMPORTANT: Update the Student's submission status to 'Evaluating'
+            // 4. Update Student's submission status
+            // Note: This status moves the student from 'Nominated' to 'Evaluating'
             $proposal->submission->update(['status' => 'Evaluating']);
 
             return redirect()->back()->with('success', 'Examiner appointed. The student is now in the Evaluation phase.');

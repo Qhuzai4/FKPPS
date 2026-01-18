@@ -13,9 +13,8 @@ return new class extends Migration
     {
         Schema::create('presentation_schedules', function (Blueprint $table) {
             $table->id('scheduleID');
-            // Must be BIGINT Unsigned to match your students.userID
-            $table->unsignedBigInteger('userID');
-            $table->string('type'); // e.g., Proposal Defense, Viva Voce
+            $table->unsignedBigInteger('userID')->nullable();
+            $table->string('type');
             $table->date('date');
             $table->time('time');
             $table->string('venue');

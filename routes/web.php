@@ -109,6 +109,8 @@ Route::middleware(['auth'])->group(function () {
         // Logic to save the uploaded presentation
         Route::post('/student/submit-presentation', [StudentController::class, 'storeSubmission'])->name('student.submit_presentation');
         Route::post('/submission/revision/{id}', [StudentController::class, 'storeRevision'])->name('student.submit_revision');
+        Route::get('/schedule/available', [StudentController::class, 'showAvailableSchedules'])->name('student.available_schedules');
+        Route::post('/schedule/select', [StudentController::class, 'selectSchedule'])->name('student.select_schedule');
     });
 
     Route::get('/change-password', function () {

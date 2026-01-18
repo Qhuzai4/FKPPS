@@ -19,24 +19,19 @@ class ExaminerProposal extends Model
     /**
      * Relationship to the Student's Work
      */
+    public function lecturer()
+    {
+        return $this->belongsTo(Lecturer::class, 'lecturerID', 'lecturerID');
+    }
+
     public function submission()
     {
         return $this->belongsTo(PresentationSubmission::class, 'submission_id', 'submission_id');
     }
 
-    /**
-     * Relationship to the Presentation Schedule (Time/Slot)
-     */
-    public function session()
+    public function schedule()
     {
+        // Links proposalID to the schedule where the presentation happens
         return $this->belongsTo(PresentationSchedule::class, 'scheduleID', 'scheduleID');
-    }
-
-    /**
-     * Relationship to the Lecturer being nominated
-     */
-    public function lecturer()
-    {
-        return $this->belongsTo(Lecturer::class, 'lecturerID', 'lecturerID');
     }
 }

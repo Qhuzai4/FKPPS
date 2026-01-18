@@ -145,4 +145,39 @@ class StudentController extends Controller
 
         return redirect()->route('student.results')->with('success', 'Revision submitted! Your examiner has been notified.');
     }
+
+    /**
+     * Show the list of available presentation slots for the student to pick.
+     */
+    public function showAvailableSchedules()
+    {
+        // Fetch only slots where no student has been assigned yet
+        $availableSlots = PresentationSchedule::whereNull('userID')->get();
+
+        return view('student.select_schedule', compact('availableSlots'));
+    }
+
+    /**
+     * Handle the selection of a presentation slot.
+     */
+    public function selectSchedule(Request $request)
+    {
+        $request->validate([
+            'scheduleID' => 'required|exists:presentation_schedules,scheduleID'
+        ]);
+
+        $schedule = PresentationSchedule::findOrFail($request->scheduleID);
+
+        // Double-check availability to prevent double-booking
+        if ($schedule->userID !== null) {
+            return back()->with('error', 'This slot has already been taken by another student.');
+        }
+
+        // Assign the logged-in student's ID to the slot
+        $schedule->update([
+            'userID' => Auth::id()
+        ]);
+
+        return redirect()->route('student.schedule')->with('success', 'You have successfully selected your presentation date.');
+    }
 }

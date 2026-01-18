@@ -1,7 +1,7 @@
 @extends('layouts.app')
 
 @section('content')
-<div class="max-w-7xl mx-auto px-4">
+<div class="max-w-7xl mx-auto px-4 py-8">
     <div class="mb-8">
         <h1 class="text-2xl font-black text-slate-800 tracking-tight">Review Submissions</h1>
         <p class="text-sm text-slate-500">Approve student presentations and nominate examiners for final evaluation.</p>
@@ -14,7 +14,7 @@
                     <th class="px-6 py-4 text-[10px] font-black text-slate-400 uppercase tracking-widest">Student</th>
                     <th class="px-6 py-4 text-[10px] font-black text-slate-400 uppercase tracking-widest">Thesis Title</th>
                     <th class="px-6 py-4 text-[10px] font-black text-slate-400 uppercase tracking-widest">Type & Topic</th>
-                    <th class="px-6 py-4 text-[10px] font-black text-slate-400 uppercase tracking-widest text-right">Action</th>
+                    <th class="px-6 py-4 text-right text-[10px] font-black text-slate-400 uppercase tracking-widest">Action</th>
                 </tr>
             </thead>
             <tbody class="divide-y divide-slate-100">
@@ -30,6 +30,7 @@
                         <p class="text-[9px] text-slate-400 mt-1 uppercase font-bold">{{ $sub->topic_area }}</p>
                     </td>
                     <td class="px-6 py-4 text-right">
+                        {{-- Passed $sub->submission_id and student name to the JS function --}}
                         <button
                             onclick="openNominationModal({{ $sub->submission_id }}, '{{ $sub->student->studentName }}')"
                             class="bg-indigo-600 text-white px-4 py-2 rounded-lg text-[10px] font-black uppercase tracking-widest hover:bg-indigo-500 shadow-md">
@@ -39,11 +40,8 @@
                 </tr>
                 @empty
                 <tr>
-                    <td colspan="4" class="px-6 py-20 text-center">
-                        <div class="flex flex-col items-center">
-                            <i class="fa-solid fa-folder-open text-slate-200 text-5xl mb-4"></i>
-                            <p class="text-slate-400 font-bold uppercase text-[10px] tracking-widest">No pending supervisee submissions found.</p>
-                        </div>
+                    <td colspan="4" class="px-6 py-20 text-center text-slate-400 uppercase font-black text-[10px] tracking-widest">
+                        No pending supervisee submissions found.
                     </td>
                 </tr>
                 @endforelse
@@ -54,31 +52,35 @@
 
 <div id="nominationModal" class="fixed inset-0 z-50 hidden overflow-y-auto bg-slate-900/60 backdrop-blur-sm">
     <div class="flex items-center justify-center min-h-screen px-4">
-        <div class="bg-white rounded-3xl shadow-2xl max-w-lg w-full p-8 border border-slate-100">
+        <div class="bg-white rounded-3xl shadow-2xl max-w-lg w-full p-8 border border-slate-100 relative">
+            {{-- Close Button --}}
+            <button onclick="closeModal()" class="absolute top-6 right-6 text-slate-400 hover:text-slate-600 transition">
+                <i class="fa-solid fa-xmark"></i>
+            </button>
+
             <h3 class="text-xl font-black text-slate-800 tracking-tight mb-2">Nominate Examiner</h3>
             <p class="text-xs text-slate-500 mb-6 uppercase font-bold tracking-widest">Student: <span id="modalStudentName" class="text-indigo-600"></span></p>
 
             <form action="{{ route('lecturer.approve_nomination') }}" method="POST">
                 @csrf
+                {{-- FIX: Using id="modalSubmissionId" so JS can populate it --}}
                 <input type="hidden" name="submission_id" id="modalSubmissionId">
 
-                <div class="space-y-6">
-                    <div>
-                        <label class="text-[10px] font-black text-slate-400 uppercase tracking-widest block mb-2">Primary Examiner</label>
-                        <select name="examiner_id" required class="w-full p-3 bg-slate-50 border border-slate-200 rounded-xl text-sm outline-none focus:ring-2 focus:ring-indigo-500">
-                            <option value="">Select a Lecturer</option>
-                            {{-- Fixed: Changed plural $lecturers to match controller --}}
-                            @foreach($lecturers as $lecturer)
-                                <option value="{{ $lecturer->lecturerID }}">{{ $lecturer->lecturerName }}</option>
-                            @endforeach
-                        </select>
-                    </div>
-                </div>
+                <label class="block text-xs font-bold text-slate-500 uppercase mb-2">Select Examiners (Hold Ctrl to select multiple)</label>
 
-                <div class="mt-8 flex gap-3">
-                    <button type="button" onclick="closeModal()" class="flex-1 px-4 py-3 text-[10px] font-black uppercase tracking-widest text-slate-400 hover:text-slate-600">Cancel</button>
-                    <button type="submit" class="flex-1 bg-indigo-600 text-white py-3 rounded-xl text-[10px] font-black uppercase tracking-widest hover:bg-indigo-500 shadow-lg shadow-indigo-200">Confirm Nomination</button>
-                </div>
+                <select name="examiner_ids[]" multiple required
+                        class="w-full p-3 border border-slate-200 rounded-xl text-sm focus:ring-2 focus:ring-indigo-500 outline-none mb-6"
+                        style="min-height: 120px;">
+                    @foreach($lecturers as $l)
+                        <option value="{{ $l->lecturerID }}">
+                            {{ $l->lecturerName }} ({{ $l->expertise }})
+                        </option>
+                    @endforeach
+                </select>
+
+                <button type="submit" class="w-full py-3 bg-indigo-600 text-white text-[10px] font-black uppercase tracking-widest rounded-xl hover:bg-indigo-700 transition shadow-lg shadow-indigo-100">
+                    Submit Nominations
+                </button>
             </form>
         </div>
     </div>
@@ -87,8 +89,11 @@
 <script>
     /** Handles opening the modal and setting student data **/
     function openNominationModal(id, name) {
+        // Set values inside the modal elements
         document.getElementById('modalSubmissionId').value = id;
         document.getElementById('modalStudentName').innerText = name;
+
+        // Reveal the modal
         document.getElementById('nominationModal').classList.remove('hidden');
     }
 

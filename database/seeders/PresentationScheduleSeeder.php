@@ -10,11 +10,9 @@ class PresentationScheduleSeeder extends Seeder
 {
     public function run(): void
     {
-        // Target the specific student from your screenshots
+        // 1. Create a confirmed slot for a specific student for testing (e.g., HASIF)
         $student = User::where('userID', 4)->first();
-
         if ($student) {
-            // Create a Proposal Defense slot
             PresentationSchedule::create([
                 'userID' => $student->userID,
                 'type'   => 'Proposal Defense',
@@ -22,14 +20,24 @@ class PresentationScheduleSeeder extends Seeder
                 'time'   => '10:00:00',
                 'venue'  => 'Online (Google Meet)'
             ]);
+        }
 
-            // Create a Pre-Viva slot
+        // 2. Create several AVAILABLE (Master) slots for students to book
+        // These will have userID as NULL
+        $availableSlots = [
+            ['type' => 'Proposal Defense', 'date' => '2026-02-20', 'time' => '09:00:00', 'venue' => 'BK1, Faculty of Computing'],
+            ['type' => 'Proposal Defense', 'date' => '2026-02-20', 'time' => '11:00:00', 'venue' => 'BK1, Faculty of Computing'],
+            ['type' => 'Pre-Viva', 'date' => '2026-03-05', 'time' => '14:00:00', 'venue' => 'Meeting Room 2, FKSG'],
+            ['type' => 'Pre-Viva', 'date' => '2026-03-07', 'time' => '10:30:00', 'venue' => 'Online (Google Meet)'],
+        ];
+
+        foreach ($availableSlots as $slot) {
             PresentationSchedule::create([
-                'userID' => $student->userID,
-                'type'   => 'Pre-Viva',
-                'date'   => '2026-03-10',
-                'time'   => '14:30:00',
-                'venue'  => 'Meeting Room 1, FKSG'
+                'userID' => null, // This allows students to "claim" the slot
+                'type'   => $slot['type'],
+                'date'   => $slot['date'],
+                'time'   => $slot['time'],
+                'venue'  => $slot['venue']
             ]);
         }
     }

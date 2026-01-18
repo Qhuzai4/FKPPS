@@ -22,10 +22,13 @@
                     </td>
                     <td class="px-6 py-4">
                         <span class="px-2 py-1 bg-indigo-50 text-indigo-600 rounded text-[9px] font-black uppercase">
-                            {{-- Safe access to avoid the 'type on null' error --}}
-                            {{ $proposal->session->type ?? 'N/A' }}
+                            {{-- Changed 'session' to 'schedule' to match your DB schema --}}
+                            {{ $proposal->schedule->type ?? 'N/A' }}
                         </span>
-                        <p class="text-[9px] text-slate-400 mt-1 italic">Student: {{ $proposal->session->student->studentName ?? 'Unknown' }}</p>
+                        {{-- Changed 'session->student' to 'submission->student' --}}
+                        <p class="text-[9px] text-slate-400 mt-1 italic">
+                            Student: {{ $proposal->submission->student->studentName ?? 'Unknown' }}
+                        </p>
                     </td>
                     <td class="px-6 py-4 text-sm text-slate-500">
                         {{ $proposal->created_at->format('d M Y') }}

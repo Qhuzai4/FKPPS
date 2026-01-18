@@ -76,36 +76,38 @@ class LecturerController extends Controller
 
     public function approveNomination(Request $request)
     {
+        // 1. Validate that 'examiner_ids' is an array and contains at least one ID
         $request->validate([
             'submission_id' => 'required|exists:presentation_submissions,submission_id',
-            'examiner_id'   => 'required|exists:lecturers,lecturerID',
+            'examiner_ids'   => 'required|array|min:1', // Change to array
+            'examiner_ids.*' => 'exists:lecturers,lecturerID',
         ]);
 
-        // 1. Find the student's submission to get the student's userID
         $submission = \App\Models\PresentationSubmission::findOrFail($request->submission_id);
 
-        // 2. Find the student's presentation schedule
-        // We look for a schedule belonging to the student (submitter_id)
+        // 2. Find the student's presentation schedule [cite: 2026-01-18]
         $schedule = \App\Models\PresentationSchedule::where('userID', $submission->submitter_id)
             ->latest()
             ->first();
 
         if (!$schedule) {
-            return back()->with('error', 'No presentation schedule found for this student. They must book a slot first.');
+            return back()->with('error', 'No presentation schedule found. The student must book a slot first.');
         }
 
-        // 3. Create the Proposal with the required scheduleID
-        \App\Models\ExaminerProposal::create([
-            'submission_id' => $request->submission_id,
-            'lecturerID'    => $request->examiner_id,
-            'scheduleID'    => $schedule->scheduleID, // FIX: Providing the required field
-            'status'        => 'Pending',
-        ]);
+        // 3. Loop through each selected examiner and create a proposal
+        foreach ($request->examiner_ids as $lecturerID) {
+            \App\Models\ExaminerProposal::create([
+                'submission_id' => $request->submission_id,
+                'lecturerID'    => $lecturerID,
+                'scheduleID'    => $schedule->scheduleID,
+                'status'        => 'Pending',
+            ]);
+        }
 
-        // 4. Update submission status to 'Nominated'
+        // 4. Update submission status so it moves to the Manager's list
         $submission->update(['status' => 'Nominated']);
 
-        return back()->with('success', 'Nomination sent to Manager for final approval.');
+        return back()->with('success', count($request->examiner_ids) . ' examiners nominated and sent to Manager.');
     }
 
     public function finalizeExaminer($id)
