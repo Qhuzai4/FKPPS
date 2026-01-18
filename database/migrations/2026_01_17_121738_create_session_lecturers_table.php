@@ -13,9 +13,15 @@ return new class extends Migration
     {
         Schema::create('session_lecturer', function (Blueprint $table) {
             $table->id();
-            $table->foreignId('sessionid')->constrained('schedule_session');
-            $table->foreignId('lecturerid')->constrained('lecturer');
-            $table->string('role');
+
+            // 1. Link to schedule_sessions table (matches your table name)
+            $table->foreignId('schedule_session_id')->constrained('schedule_sessions')->onDelete('cascade');
+
+            // 2. Link to lecturers table (matches string(20) type)
+            $table->string('lecturer_id', 20);
+            $table->foreign('lecturer_id')->references('lecturerID')->on('lecturers')->onDelete('cascade');
+
+            $table->string('role'); // e.g., Chairman, Examiner 1, Examiner 2
             $table->timestamps();
         });
     }
@@ -25,6 +31,7 @@ return new class extends Migration
      */
     public function down(): void
     {
-        Schema::dropIfExists('session_lecturers');
+        // 3. FIX: Table name must match up() [cite: 2026-01-18]
+        Schema::dropIfExists('session_lecturer');
     }
 };

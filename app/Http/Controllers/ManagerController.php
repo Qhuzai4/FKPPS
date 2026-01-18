@@ -12,7 +12,8 @@ use Illuminate\Support\Facades\Auth;
 use Barryvdh\DomPDF\Facade\Pdf;
 use App\Models\ExaminerProposal;
 use Carbon\Carbon;
-
+use App\Models\Schedule;
+use App\Models\PresentationSchedule;
 
 class ManagerController extends Controller
 {
@@ -253,7 +254,7 @@ class ManagerController extends Controller
     public function confirmedSchedulesReport()
     {
         // Fetch schedules that are confirmed (assigned) and optionally in the future
-        $schedules = Schedule::with(['submission.student', 'lecturer', 'venue'])
+        $schedules = PresentationSchedule::with(['submission.student', 'lecturer', 'venue'])
             ->orderBy('date', 'asc')
             ->get();
 
@@ -263,42 +264,47 @@ class ManagerController extends Controller
     /**
      * Download confirmed schedules report as PDF
      */
-    public function downloadConfirmedSchedulesReport()
+    /**
+     * Generates a PDF report of confirmed schedules with filters.
+     */
+    public function downloadConfirmedSchedulesReport(Request $request) // ADDED: Request $request
     {
-        // Start the query
-    $query = Schedule::with(['submission.student', 'lecturer', 'venue'])->orderBy('date', 'asc');
+        // 1. Start the query using the correct model name
+        $query = PresentationSchedule::with(['submission.student', 'lecturer', 'venue'])->orderBy('date', 'asc');
 
-    // Apply filters if present
-    if ($request->filled('student')) {
-        $studentName = $request->student;
-        $query->whereHas('submission.student', function($q) use ($studentName){
-            $q->where('name', 'like', "%$studentName%");
-        });
-    }
+        // 2. Apply filters
+        if ($request->filled('student')) {
+            $studentName = $request->student;
+            $query->whereHas('submission.student', function ($q) use ($studentName) {
+                // FIX: Use 'studentName' from your ERD
+                $q->where('studentName', 'like', "%$studentName%");
+            });
+        }
 
-    if ($request->filled('lecturer')) {
-        $lecturerName = $request->lecturer;
-        $query->whereHas('lecturer', function($q) use ($lecturerName){
-            $q->where('name', 'like', "%$lecturerName%");
-        });
-    }
+        if ($request->filled('lecturer')) {
+            $lecturerName = $request->lecturer;
+            $query->whereHas('lecturer', function ($q) use ($lecturerName) {
+                // FIX: Use 'lecturerName' from your ERD
+                $q->where('lecturerName', 'like', "%$lecturerName%");
+            });
+        }
 
-    if ($request->filled('date')) {
-        $query->where('date', $request->date);
-    }
+        if ($request->filled('date')) {
+            $query->where('date', $request->date);
+        }
 
-    $schedules = $query->get();
+        // 3. Get the filtered data
+        $schedules = $query->get();
 
-    $pdf = Pdf::loadView('manager.report_m3_pdf', compact('schedules'));
+        // 4. Load the PDF view
+        $pdf = \Barryvdh\DomPDF\Facade\Pdf::loadView('manager.report_m3_pdf', compact('schedules'));
 
-    // Include filters in filename
-    $filename = 'FKPPS_Confirmed_Schedules_Report';
-    if($request->filled('student')) $filename .= '_student_'.$request->student;
-    if($request->filled('lecturer')) $filename .= '_lecturer_'.$request->lecturer;
-    if($request->filled('date')) $filename .= '_date_'.$request->date;
+        // 5. Build dynamic filename
+        $filename = 'FKPPS_Confirmed_Schedules_Report';
+        if ($request->filled('student')) $filename .= '_student_' . str_replace(' ', '_', $request->student);
+        if ($request->filled('lecturer')) $filename .= '_lecturer_' . str_replace(' ', '_', $request->lecturer);
+        if ($request->filled('date')) $filename .= '_date_' . $request->date;
 
-    $filename .= '.pdf';
-
-    return $pdf->download($filename);
+        return $pdf->download($filename . '.pdf');
     }
 }

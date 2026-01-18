@@ -9,6 +9,7 @@ return new class extends Migration
     public function up(): void
     {
         Schema::create('venues', function (Blueprint $table) {
+            // Using standard 'id' for venues to match your previous code
             $table->id();
             $table->string('name');
             $table->string('location');
