@@ -70,7 +70,7 @@
                                class="w-full px-4 py-2 border border-slate-300 rounded-xl bg-slate-50">
                     </div>
                     <div class="space-y-2">
-                        <label class="block text-sm font-semibold text-slate-700">Staff Email</label>
+                        <label class="block text-sm font-semibold text-slate-700">Lecturer Email</label>
                         <input type="email" name="email" value="{{ $user->lecturer->lecturerEmail }}"
                                class="w-full px-4 py-2 border border-slate-300 rounded-xl bg-slate-50">
                     </div>

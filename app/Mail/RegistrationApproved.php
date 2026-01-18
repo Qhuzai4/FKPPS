@@ -22,7 +22,7 @@ class RegistrationApproved extends Mailable
     public function content(): Content
     {
         return new Content(
-            view: 'emails.registration-approved', // We will create this view next
+            view: 'emails.registration-approved',
         );
     }
 }

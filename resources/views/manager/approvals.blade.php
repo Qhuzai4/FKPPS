@@ -9,7 +9,7 @@
             </a>
             <div>
                 <h1 class="text-xl font-extrabold text-slate-800 tracking-tight">Pending User Registrations</h1>
-                <p class="text-xs text-slate-500">Review and authorize new accounts for students and staff.</p>
+                <p class="text-xs text-slate-500">Review and authorize new accounts for students and Lecturers.</p>
             </div>
         </div>
     </div>

@@ -42,7 +42,7 @@ class ProfileController extends Controller
             $user->lecturer->update([
                 'lecturerName' => $request->name,
                 'lecturerEmail' => $request->email,
-                'expertise' => $request->expertise, // Important for the new module logic
+                'expertise' => $request->expertise,
             ]);
         }
 
