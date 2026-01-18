@@ -6,14 +6,14 @@ use Illuminate\Database\Eloquent\Model;
 
 class Evaluation extends Model
 {
-    // Ensure the primary key matches your migration
     protected $primaryKey = 'evaluation_id';
 
     protected $fillable = [
         'submission_id',
+        'schedule_id', // FIXED: Added this to allow saving to the database
         'examiner_id',
         'status',
-        'marking_data', // To store PD-01 or PV-01 results
+        'marking_data',
         'comments',
         'evaluation_date'
     ];
@@ -37,5 +37,23 @@ class Evaluation extends Model
     public function examiner()
     {
         return $this->belongsTo(Lecturer::class, 'examiner_id', 'lecturerID');
+    }
+
+    /**
+     * Relationship to the Schedule Slot (Module 3)
+     */
+    public function schedule()
+    {
+        return $this->belongsTo(PresentationSchedule::class, 'schedule_id', 'scheduleID');
+    }
+
+    public function getFinalGradeAttribute()
+    {
+        $average = $this->marking_data['average_score'] ?? 0;
+
+        if ($average >= 4.5) return 'A (Excellent)';
+        if ($average >= 3.7) return 'B (Good)';
+        if ($average >= 3.0) return 'C (Satisfactory)';
+        return 'D/F (Refer/Fail)';
     }
 }

@@ -1,46 +1,75 @@
 @extends('layouts.app')
 
 @section('content')
-<div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-    <h1 class="text-2xl font-bold text-slate-800 mb-6">Pending Examiner Appointments</h1>
+<div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
+    <div class="mb-8">
+        <h1 class="text-2xl font-black text-slate-800 tracking-tight">Pending Examiner Appointments</h1>
+        <p class="text-sm text-slate-500">Appoint examiners and allocate presentation sessions to finalize the schedule.</p>
+    </div>
 
     <div class="bg-white rounded-2xl shadow-sm border border-slate-200 overflow-hidden">
         <table class="w-full text-left">
-            <thead class="bg-slate-50 text-slate-400 text-[10px] font-bold uppercase tracking-widest">
+            <thead class="bg-slate-50 text-slate-400 text-[10px] font-bold uppercase tracking-widest border-b border-slate-100">
                 <tr>
-                    <th class="px-6 py-4">Lecturer Name</th>
-                    <th class="px-6 py-4">Requested Session</th>
-                    <th class="px-6 py-4">Date</th>
+                    <th class="px-6 py-4">Student & Thesis</th>
+                    <th class="px-6 py-4">Nominated Examiners</th>
+                    <th class="px-6 py-4">Session Allocation</th>
                     <th class="px-6 py-4 text-right">Actions</th>
                 </tr>
             </thead>
             <tbody class="divide-y divide-slate-100">
-                @forelse($proposals as $proposal)
-                <tr class="hover:bg-slate-50 transition">
-                    <td class="px-6 py-4 text-sm font-bold text-slate-700">
-                        {{ $proposal->lecturer->lecturerName ?? 'Name Not Found' }}
-                    </td>
+                {{-- FIX: Loop through grouped proposals by submission ID to avoid collection error --}}
+                @forelse($proposals as $submissionId => $group)
+                {{-- Access the first item in the group for common student/thesis info --}}
+                @php $first = $group->first(); @endphp
+
+                <tr class="hover:bg-slate-50/50 transition">
+                    {{-- Student & Thesis Column --}}
                     <td class="px-6 py-4">
-                        <span class="px-2 py-1 bg-indigo-50 text-indigo-600 rounded text-[9px] font-black uppercase">
-                            {{-- Changed 'session' to 'schedule' to match your DB schema --}}
-                            {{ $proposal->schedule->type ?? 'N/A' }}
+                        <p class="text-sm font-bold text-slate-800">{{ $first->submission->student->studentName ?? 'Unknown Student' }}</p>
+                        <p class="text-[11px] text-slate-500 italic truncate max-w-xs">{{ $first->submission->title }}</p>
+                        <span class="inline-block mt-2 px-2 py-0.5 bg-indigo-50 text-indigo-600 rounded text-[9px] font-black uppercase">
+                            {{ $first->schedule->type ?? 'Defense' }}
                         </span>
-                        {{-- Changed 'session->student' to 'submission->student' --}}
-                        <p class="text-[9px] text-slate-400 mt-1 italic">
-                            Student: {{ $proposal->submission->student->studentName ?? 'Unknown' }}
-                        </p>
                     </td>
-                    <td class="px-6 py-4 text-sm text-slate-500">
-                        {{ $proposal->created_at->format('d M Y') }}
-                    </td>
+
+                    {{-- MERGED: Nominated Examiners Column --}}
                     <td class="px-6 py-4">
-                        <form action="{{ route('manager.finalize_examiner', $proposal->proposalID) }}" method="POST">
-                            @csrf
-                            <button type="submit" class="bg-indigo-600 text-white px-3 py-1.5 rounded-lg text-[9px] font-black uppercase tracking-widest hover:bg-indigo-500">
-                                Approve
-                            </button>
-                        </form>
+                        @foreach($group as $proposal)
+                            <div class="flex items-center gap-2 mb-2 last:mb-0">
+                                <div class="w-6 h-6 rounded-full bg-slate-100 flex items-center justify-center text-slate-400 text-[10px]">
+                                    <i class="fa-solid fa-user-tie"></i>
+                                </div>
+                                <div>
+                                    <p class="text-xs font-bold text-slate-700">{{ $proposal->lecturer->lecturerName }}</p>
+                                    <p class="text-[8px] text-slate-400 font-bold uppercase tracking-tighter">{{ $proposal->lecturer->expertise }}</p>
+                                </div>
+                            </div>
+                        @endforeach
                     </td>
+
+                    {{-- SINGLE Form: Finalize all examiners for this student at once --}}
+                    <form action="{{ route('manager.finalize_bulk', $submissionId) }}" method="POST">
+                        @csrf
+                        <td class="px-6 py-4">
+                            <div class="flex flex-col gap-2">
+                                <input type="date" name="date" required
+                                       class="text-[10px] p-1.5 border border-slate-200 rounded-lg focus:ring-1 focus:ring-indigo-500 outline-none">
+                                <div class="flex gap-2">
+                                    <input type="time" name="time" required
+                                           class="text-[10px] p-1.5 border border-slate-200 rounded-lg focus:ring-1 focus:ring-indigo-500 outline-none w-full">
+                                    <input type="text" name="venue" placeholder="Enter Venue" required
+                                           class="text-[10px] p-1.5 border border-slate-200 rounded-lg focus:ring-1 focus:ring-indigo-500 outline-none w-full">
+                                </div>
+                            </div>
+                        </td>
+
+                        <td class="px-6 py-4 text-right">
+                            <button type="submit" class="bg-indigo-600 text-white px-4 py-2 rounded-xl text-[9px] font-black uppercase tracking-widest hover:bg-indigo-700 shadow-lg shadow-indigo-100 transition">
+                                Finalize Appointment
+                            </button>
+                        </td>
+                    </form>
                 </tr>
                 @empty
                 <tr>

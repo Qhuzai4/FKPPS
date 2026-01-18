@@ -9,22 +9,32 @@ return new class extends Migration {
     {
         Schema::create('schedule_sessions', function (Blueprint $table) {
             $table->id();
+
+            // PERMANENT ADDITION: Link to Module 1 Submissions
+            $table->unsignedBigInteger('submission_id')->nullable();
+
             $table->string('type');
             $table->date('date');
             $table->time('start_time');
             $table->time('end_time');
 
-            // Reference to venues (standard id link) [cite: 2026-01-18]
+            // Reference to venues
             $table->foreignId('venue_id')->constrained('venues')->onDelete('cascade');
 
-            // FIX: Data type MUST be string(20) to match lecturers.lecturerID [cite: 2026-01-18]
+            // Reference to lecturers (string type to match lecturerID)
             $table->string('lecturer_id', 20);
 
             $table->string('lecturer_role');
             $table->string('status')->default('pending');
             $table->timestamps();
 
-            // FIX: Define the foreign key manually since we are referencing a string primary key [cite: 2026-01-18]
+            // Foreign Key: Submission
+            $table->foreign('submission_id')
+                ->references('submission_id')
+                ->on('presentation_submissions')
+                ->onDelete('cascade');
+
+            // Foreign Key: Lecturer
             $table->foreign('lecturer_id')
                 ->references('lecturerID')
                 ->on('lecturers')
@@ -34,7 +44,6 @@ return new class extends Migration {
 
     public function down(): void
     {
-        // FIX: Renamed from 'schedules' to match the 'up' method [cite: 2026-01-18]
         Schema::dropIfExists('schedule_sessions');
     }
 };

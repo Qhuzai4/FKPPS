@@ -43,9 +43,21 @@
                 </div>
             </div>
 
-            <div class="mt-4">
-                <label class="text-[10px] font-bold text-slate-400 uppercase tracking-widest">File (PDF/PPTX)</label>
-                <input type="file" name="presentation_file" required class="w-full mt-1 text-xs file:mr-4 file:py-2 file:px-4 file:rounded-full file:border-0 file:text-[10px] file:font-black file:bg-indigo-50 file:text-indigo-700">
+            {{-- UPDATED: Dual File Upload for Thesis and Slides --}}
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-4 mt-4">
+                {{-- Thesis Upload --}}
+                <div>
+                    <label class="text-[10px] font-bold text-slate-400 uppercase tracking-widest">Thesis Document (PDF Only)</label>
+                    <input type="file" name="thesis_file" accept=".pdf" required
+                           class="w-full mt-1 text-xs file:mr-4 file:py-2 file:px-4 file:rounded-full file:border-0 file:text-[10px] file:font-black file:bg-indigo-50 file:text-indigo-700">
+                </div>
+
+                {{-- Presentation Slides Upload --}}
+                <div>
+                    <label class="text-[10px] font-bold text-slate-400 uppercase tracking-widest">Presentation Slides (PDF/PPTX)</label>
+                    <input type="file" name="slides_file" accept=".pdf,.pptx" required
+                           class="w-full mt-1 text-xs file:mr-4 file:py-2 file:px-4 file:rounded-full file:border-0 file:text-[10px] file:font-black file:bg-emerald-50 file:text-emerald-700">
+                </div>
             </div>
 
             <button type="submit" class="bg-indigo-600 text-white px-8 py-3 rounded-xl text-[10px] font-black uppercase tracking-widest hover:bg-indigo-500 transition shadow-lg shadow-indigo-200">

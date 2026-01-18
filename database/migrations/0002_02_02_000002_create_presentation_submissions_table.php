@@ -15,19 +15,23 @@ return new class extends Migration
 
             $table->string('title');
             $table->text('abstract');
+
+            // PERMANENT ADDITION: Added directly to the original schema
+            $table->string('thesis_file')->nullable();
+            $table->string('slides_file')->nullable();
+
             $table->string('keywords')->nullable();
             $table->string('submission_type');
             $table->string('topic_area');
             $table->string('status')->default('pending');
             $table->timestamp('submitted_at')->nullable();
 
-            // MUST MATCH users.userID EXACTLY
+            // Foreign Key Link to Users
             $table->unsignedBigInteger('submitter_id');
-
             $table->foreign('submitter_id')
-                  ->references('userID')   // <-- FIXED
-                  ->on('users')
-                  ->onDelete('cascade');
+                ->references('userID')
+                ->on('users')
+                ->onDelete('cascade');
 
             $table->timestamps();
         });

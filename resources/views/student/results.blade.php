@@ -1,125 +1,110 @@
 @extends('layouts.app')
 
 @section('content')
-<div class="max-w-5xl mx-auto px-4 py-8">
-    <div class="flex justify-between items-end mb-8">
-        <div>
-            <span class="text-[10px] font-black uppercase text-indigo-600 tracking-widest">MyStudyHub Results</span>
-            <h1 class="text-3xl font-black text-slate-800 tracking-tighter">Evaluation Report</h1>
-        </div>
-        @if($evaluation)
-            <div class="text-right">
-                <p class="text-[10px] font-black text-slate-400 uppercase">Recommendation</p>
-                <span class="text-lg font-black {{ ($evaluation->marking_data['recommendation'] ?? '') == 'Passed' ? 'text-emerald-500' : 'text-rose-500' }}">
-                    {{ strtoupper($evaluation->marking_data['recommendation'] ?? 'Completed') }}
-                </span>
-            </div>
-        @endif
+<div class="max-w-7xl mx-auto px-4 py-8">
+    <div class="mb-8">
+        <h1 class="text-2xl font-black text-slate-800 tracking-tight">Evaluation Results</h1>
+        <p class="text-sm text-slate-500">Review feedback from your assigned examiners for <strong>{{ $submission->title ?? 'your submission' }}</strong>.</p>
     </div>
 
-    @if($evaluation)
-        <div class="grid grid-cols-1 lg:grid-cols-3 gap-8">
-            {{-- Left Sidebar: Summary --}}
-            <div class="space-y-6">
-                @if($evaluation->submission->submission_type === 'Pre-Viva')
-                <div class="bg-white p-6 rounded-3xl border border-slate-200 shadow-sm">
-                    <p class="text-[10px] font-black text-slate-400 uppercase mb-4">Score Summary</p>
-                    <div class="flex items-center justify-between mb-2">
-                        <span class="text-sm font-bold text-slate-600">Average Grade</span>
-                        <span class="text-xl font-black text-slate-800">{{ $evaluation->marking_data['average_score'] ?? '0' }} / 5.0</span>
-                    </div>
-                    <div class="w-full bg-slate-100 h-2 rounded-full overflow-hidden">
-                        <div class="bg-indigo-600 h-full" style="width: {{ (($evaluation->marking_data['average_score'] ?? 0) / 5) * 100 }}%"></div>
-                    </div>
-                </div>
-                @else
-                <div class="bg-white p-6 rounded-3xl border border-slate-200 shadow-sm">
-                    <p class="text-[10px] font-black text-slate-400 uppercase mb-2">Submission Type</p>
-                    <span class="text-sm font-black text-slate-800 uppercase tracking-tight">Proposal Defense</span>
-                </div>
-                @endif
-
-                <div class="bg-slate-900 p-6 rounded-3xl text-white">
-                    <p class="text-[10px] font-black text-slate-400 uppercase mb-4">Examiner's Final Word</p>
-                    <p class="text-sm italic leading-relaxed text-slate-300">
-                        "{{ $evaluation->marking_data['final_comments'] ?? 'Evaluation finalized.' }}"
-                    </p>
-                </div>
-            </div>
-
-            {{-- Right Content: Detailed Feedback & Revision Form --}}
-            <div class="lg:col-span-2 space-y-4">
-                @if($evaluation->submission->submission_type === 'Pre-Viva')
-                    @php
-                        $criteria = [
-                            'abstract' => '1. Abstract (PLO1)',
-                            'intro' => '2. Introduction',
-                            'lit_review' => '3. Literature Review',
-                            'methodology' => '4. Methodology (PLO6)',
-                            'results' => '5. Results & Discussion',
-                            'conclusion' => '6. Conclusion & Recommendation'
-                        ];
-                    @endphp
-
-                    @foreach($criteria as $key => $label)
-                    <div class="bg-white p-6 rounded-3xl border border-slate-200 shadow-sm">
-                        <div class="flex justify-between items-center mb-3">
-                            <h4 class="text-xs font-black text-slate-800 uppercase">{{ $label }}</h4>
-                            <span class="px-3 py-1 bg-indigo-50 text-indigo-600 rounded-full text-[10px] font-black">
-                                Score: {{ $evaluation->marking_data[$key.'_score'] ?? 0 }} / 5
-                            </span>
-                        </div>
-                        <p class="text-xs text-slate-500 leading-relaxed bg-slate-50 p-4 rounded-xl border border-slate-100">
-                            {{ $evaluation->marking_data[$key.'_comment'] ?? 'No specific comments provided.' }}
-                        </p>
-                    </div>
-                    @endforeach
-                @else
-                    @for($i = 1; $i <= 5; $i++)
-                    <div class="bg-white p-6 rounded-3xl border border-slate-200 shadow-sm">
-                        <h4 class="text-xs font-black text-slate-800 uppercase mb-3">Chapter {{ $i }} Feedback</h4>
-                        <p class="text-xs text-slate-500 leading-relaxed bg-slate-50 p-4 rounded-xl border border-slate-100">
-                            {{ $evaluation->marking_data['chapter' . $i] ?? 'No comments for this chapter.' }}
-                        </p>
-                    </div>
-                    @endfor
-                @endif
-
-                {{-- FIXED: Revision Required section now correctly placed inside the right column --}}
-                @if(($evaluation->marking_data['recommendation'] ?? '') === 'Resubmit')
-                <div class="mt-8 bg-rose-50 border border-rose-200 rounded-3xl p-8 shadow-sm">
-                    <div class="flex items-start gap-6">
-                        <div class="w-12 h-12 bg-rose-500 rounded-2xl flex items-center justify-center flex-shrink-0">
-                            <i class="fas fa-file-upload text-white text-xl"></i>
-                        </div>
-                        <div class="flex-1">
-                            <h3 class="text-lg font-black text-rose-900 uppercase tracking-tight">Revision Required</h3>
-                            <p class="text-sm text-rose-700 mt-1 mb-6">Based on examiner feedback, please upload your revised thesis/proposal below.</p>
-
-                            {{-- Ensure route name matches your web.php --}}
-                            <form action="{{ route('student.submit_revision', $evaluation->submission->submission_id) }}"
-                                  method="POST" enctype="multipart/form-data" class="flex flex-col sm:flex-row gap-4">
-                                @csrf
-                                <input type="file" name="revised_file" required
-                                       class="flex-1 bg-white border border-rose-200 rounded-xl px-4 py-3 text-xs focus:ring-2 focus:ring-rose-500 outline-none">
-                                <button type="submit" class="bg-rose-600 text-white px-8 py-3 rounded-xl font-black uppercase text-[10px] shadow-lg hover:bg-rose-700 transition-all whitespace-nowrap">
-                                    Submit Revision
-                                </button>
-                            </form>
-                        </div>
-                    </div>
-                </div>
-                @endif
-            </div> {{-- End lg:col-span-2 --}}
-        </div> {{-- End grid --}}
-    @else
-        <div class="bg-white rounded-3xl border border-slate-200 p-20 text-center">
-            <div class="w-16 h-16 bg-slate-50 rounded-full flex items-center justify-center mx-auto mb-4 text-slate-300">
-                <i class="fas fa-clock text-xl"></i>
-            </div>
-            <h3 class="text-lg font-black text-slate-800">No Results Available</h3>
-            <p class="text-sm text-slate-400 mt-1">Your evaluation is still being processed by the appointed examiner.</p>
+    @if(!$submission || $submission->evaluations->isEmpty())
+        <div class="bg-white p-12 text-center rounded-3xl border border-slate-200">
+            <p class="text-slate-400">Your evaluations are currently being processed. Please check back later.</p>
         </div>
+    @else
+        {{-- Display Individual Examiner Feedback --}}
+        <div class="grid grid-cols-1 lg:grid-cols-2 gap-8 mb-12">
+            @foreach($submission->evaluations as $index => $evaluation)
+                <div class="bg-white p-8 rounded-3xl border border-slate-200 shadow-sm flex flex-col">
+                    <div class="flex justify-between items-start mb-6">
+                        <div>
+                            <h3 class="text-[10px] font-black uppercase tracking-widest text-indigo-600 mb-1">Examiner {{ $index + 1 }}</h3>
+                            <p class="text-sm font-bold text-slate-800">{{ $evaluation->examiner->lecturerName ?? 'Faculty Examiner' }}</p>
+                        </div>
+                        <span class="px-3 py-1 rounded-full text-[10px] font-black uppercase
+                            {{ ($evaluation->marking_data['recommendation'] ?? '') === 'Passed' ? 'bg-green-50 text-green-600' : 'bg-rose-50 text-rose-600' }}">
+                            {{ $evaluation->marking_data['recommendation'] ?? 'Completed' }}
+                        </span>
+                    </div>
+
+                    <div class="flex-grow">
+                        <label class="text-[9px] font-black uppercase text-slate-400 tracking-widest block mb-2">Examiner Comments</label>
+                        <p class="text-sm text-slate-600 leading-relaxed italic bg-slate-50 p-4 rounded-2xl mb-6">
+                            {{-- Displays summary from JSON if main comments column is empty --}}
+                            "{{ $evaluation->comments ?? $evaluation->marking_data['final_comments'] ?? $evaluation->marking_data['chapter1'] ?? 'No detailed feedback provided.' }}"
+                        </p>
+                    </div>
+
+                    {{-- NEW: Button to review the full assessment breakdown --}}
+                    <div class="mt-4">
+                        <a href="{{ route('student.view_report', $evaluation->evaluation_id) }}"
+                           class="inline-block w-full text-center bg-indigo-50 text-indigo-700 py-3 rounded-xl text-[10px] font-black uppercase tracking-widest hover:bg-indigo-600 hover:text-white transition">
+                           <i class="fa-solid fa-file-lines mr-1"></i> View Detailed Report
+                        </a>
+                    </div>
+
+                    {{-- Show Rubric Average if available (Pre-Viva) --}}
+                    @if(isset($evaluation->marking_data['average_score']))
+                        <div class="mt-6 pt-4 border-t border-slate-100 flex items-center justify-between">
+                            <span class="text-[10px] font-bold text-slate-400 uppercase">Rubric Score:</span>
+                            <span class="text-sm font-black text-indigo-600">{{ $evaluation->marking_data['average_score'] }} / 5.0</span>
+                        </div>
+                    @endif
+                </div>
+            @endforeach
+        </div>
+
+        {{-- Overall Decision & Revision Logic --}}
+        @php
+            $resubmitRequired = $submission->evaluations->contains(fn($e) => ($e->marking_data['recommendation'] ?? '') === 'Resubmit');
+        @endphp
+
+        @if($resubmitRequired)
+            <div class="bg-rose-50 border border-rose-100 p-8 rounded-3xl">
+                <div class="flex items-start gap-4 mb-6">
+                    <div class="bg-rose-600 text-white p-2 rounded-lg">
+                        <i class="fa-solid fa-circle-exclamation"></i>
+                    </div>
+                    <div>
+                        <h3 class="text-lg font-black text-rose-900 uppercase tracking-tight">Action Required: Revision Needed</h3>
+                        <p class="text-sm text-rose-700">Please upload your revised thesis and presentation slides below based on the examiner feedback.</p>
+                    </div>
+                </div>
+
+                <form action="{{ route('student.submit_revision', $submission->submission_id) }}"
+                    method="POST" enctype="multipart/form-data" class="space-y-4">
+                    @csrf
+
+                    <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                        {{-- Revised Thesis Input --}}
+                        <div>
+                            <label class="block text-[10px] font-black uppercase text-rose-400 mb-2">Revised Thesis (PDF)</label>
+                            <input type="file" name="revised_thesis" required
+                                class="w-full p-3 bg-white border border-rose-200 rounded-xl text-xs file:mr-4 file:py-1 file:px-4 file:rounded-full file:border-0 file:text-[10px] file:font-black file:bg-rose-50 file:text-rose-700">
+                        </div>
+
+                        {{-- Revised Slides Input --}}
+                        <div>
+                            <label class="block text-[10px] font-black uppercase text-rose-400 mb-2">Revised Slides (PDF/PPTX)</label>
+                            <input type="file" name="revised_slides" required
+                                class="w-full p-3 bg-white border border-slate-200 rounded-xl text-xs file:mr-4 file:py-1 file:px-4 file:rounded-full file:border-0 file:text-[10px] file:font-black file:bg-emerald-50 file:text-emerald-700">
+                        </div>
+                    </div>
+
+                    <button type="submit" class="w-full bg-rose-600 text-white py-4 rounded-2xl font-black uppercase text-[10px] tracking-widest hover:bg-rose-700 transition shadow-lg shadow-rose-200">
+                        Submit All Revised Documents
+                    </button>
+                </form>
+            </div>
+        @else
+            <div class="bg-green-50 border border-green-100 p-8 rounded-3xl text-center">
+                <div class="bg-green-600 text-white w-12 h-12 rounded-full flex items-center justify-center mx-auto mb-4">
+                    <i class="fa-solid fa-check"></i>
+                </div>
+                <h3 class="text-lg font-black text-green-900 uppercase tracking-tight">Congratulations!</h3>
+                <p class="text-sm text-green-700">Both examiners have recommended your work for the next phase.</p>
+            </div>
+        @endif
     @endif
 </div>
 @endsection

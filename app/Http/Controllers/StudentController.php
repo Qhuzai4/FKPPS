@@ -8,6 +8,7 @@ use App\Models\Student;
 use App\Models\PresentationSubmission;
 use App\Models\PresentationSchedule;
 use App\Models\PresentationFile;
+use App\Models\ScheduleSession;
 
 class StudentController extends Controller
 {
@@ -50,44 +51,48 @@ class StudentController extends Controller
         /** @var \App\Models\User $user */
         $user = Auth::user();
 
-        // Find the student's most recent completed evaluation
-        $evaluation = \App\Models\Evaluation::with(['submission'])
-            ->whereHas('submission', function ($query) use ($user) {
-                $query->where('submitter_id', $user->userID);
-            })
-            ->where('status', 'Completed')
+        // Fetch the student's most recent submission and load all completed evaluations [cite: 2026-01-19]
+        // We eager-load 'evaluations.examiner.user' to identify each examiner
+        $submission = \App\Models\PresentationSubmission::with(['evaluations' => function ($query) {
+            $query->where('status', 'Completed');
+        }, 'evaluations.examiner.user'])
+            ->where('submitter_id', $user->userID)
             ->latest()
             ->first();
 
-        return view('student.results', compact('evaluation'));
+        // This 'submission' variable will now be available in results.blade.php
+        return view('student.results', compact('submission'));
     }
 
     public function storeSubmission(Request $request)
     {
-        // 1. Validate all required fields
+        // 1. Validate both required files [cite: 2026-01-19]
         $request->validate([
-            'title'             => 'required|string|max:255',
-            'abstract'          => 'required|string',
-            'submission_type'   => 'required|string',
-            'topic_area'        => 'required|string', // Validating the new field
-            'presentation_file' => 'required|file|mimes:pdf,pptx|max:5120',
+            'title'           => 'required|string|max:255',
+            'abstract'        => 'required|string',
+            'submission_type' => 'required|string',
+            'topic_area'      => 'required|string',
+            'thesis_file'     => 'required|file|mimes:pdf|max:10240',
+            'slides_file'     => 'required|file|mimes:pdf,pptx|max:10240',
         ]);
 
-        // 2. Handle File Storage
-        $filePath = $request->file('presentation_file')->store('presentations', 'public');
+        // 2. Store files in separate subfolders [cite: 2026-01-19]
+        $thesisPath = $request->file('thesis_file')->store('submissions/thesis', 'public');
+        $slidesPath = $request->file('slides_file')->store('submissions/slides', 'public');
 
-        // 3. Create Record using stable Auth facade
+        // 3. Create record using the new column names [cite: 2026-01-19]
         \App\Models\PresentationSubmission::create([
-            'submitter_id'    => \Illuminate\Support\Facades\Auth::id(),
+            'submitter_id'    => Auth::id(),
             'title'           => $request->title,
             'abstract'        => $request->abstract,
             'submission_type' => $request->submission_type,
-            'topic_area'      => $request->topic_area, // Saving the new field
-            'file_path'       => $filePath,
+            'topic_area'      => $request->topic_area,
+            'thesis_file'     => $thesisPath, // Now matches dashboard logic
+            'slides_file'     => $slidesPath,
             'status'          => 'Pending',
         ]);
 
-        return redirect()->back()->with('success', 'Presentation submitted successfully!');
+        return redirect()->back()->with('success', 'Thesis and slides uploaded successfully!');
     }
 
     public function submitRevision(Request $request, $id)
@@ -112,38 +117,32 @@ class StudentController extends Controller
 
     public function storeRevision(Request $request, $id)
     {
-        // 1. Validate the incoming file
+        // 1. Validate both revised files [cite: 2026-01-19]
         $request->validate([
-            'revised_file' => 'required|mimes:pdf|max:10240', // Max 10MB PDF
+            'revised_thesis' => 'required|file|mimes:pdf|max:10240',
+            'revised_slides' => 'required|file|mimes:pdf,pptx|max:10240',
         ]);
 
-        $submission = PresentationSubmission::findOrFail($id);
+        $submission = \App\Models\PresentationSubmission::findOrFail($id);
 
-        // 2. Process File Details
-        $file = $request->file('revised_file');
-        $fileName = $file->getClientOriginalName();
-        $fileSize = round($file->getSize() / 1024, 2); // Size in KB
+        // 2. Store files in the respective subfolders [cite: 2026-01-19]
+        $thesisPath = $request->file('revised_thesis')->store('submissions/thesis/revisions', 'public');
+        $slidesPath = $request->file('revised_slides')->store('submissions/slides/revisions', 'public');
 
-        // Store in storage/app/public/submissions/revisions
-        $filePath = $file->store('submissions/revisions', 'public');
-
-        // 3. Create a new record in the files table
-        PresentationFile::create([
-            'submission_id' => $submission->submission_id,
-            'file_name' => $fileName,
-            'file_path' => $filePath,
-            'file_type' => 'Revised Thesis',
-            'file_size_kb' => $fileSize,
+        // 3. Update the submission record with new paths and reset status [cite: 2026-01-19]
+        $submission->update([
+            'thesis_file' => $thesisPath,
+            'slides_file' => $slidesPath,
+            'status'      => 'Pending' // Reset for re-evaluation
         ]);
 
-        // 4. Reset statuses so the examiner can re-evaluate
-        $submission->update(['status' => 'Pending']);
-
-        if ($submission->evaluation) {
-            $submission->evaluation->update(['status' => 'Pending']);
+        // 4. Reset linked evaluations back to 'Pending' so examiners can mark again [cite: 2026-01-19]
+        foreach ($submission->evaluations as $evaluation) {
+            $evaluation->update(['status' => 'Pending']);
         }
 
-        return redirect()->route('student.results')->with('success', 'Revision submitted! Your examiner has been notified.');
+        return redirect()->route('student.results')
+            ->with('success', 'Your revised materials have been submitted. Examiners will be notified.');
     }
 
     /**
@@ -151,7 +150,7 @@ class StudentController extends Controller
      */
     public function showAvailableSchedules()
     {
-        // Fetch only slots where no student has been assigned yet
+        // Fetch slots where userID is NULL (not yet booked)
         $availableSlots = PresentationSchedule::whereNull('userID')->get();
 
         return view('student.select_schedule', compact('availableSlots'));
@@ -162,22 +161,46 @@ class StudentController extends Controller
      */
     public function selectSchedule(Request $request)
     {
+        // Validate against presentation_schedules table
         $request->validate([
-            'scheduleID' => 'required|exists:presentation_schedules,scheduleID'
+            'scheduleID' => 'required|exists:presentation_schedules,scheduleID',
         ]);
 
-        $schedule = PresentationSchedule::findOrFail($request->scheduleID);
+        // Use Auth::id() to fix the IDE error
+        $schedule = PresentationSchedule::where('scheduleID', $request->scheduleID)->firstOrFail();
 
-        // Double-check availability to prevent double-booking
-        if ($schedule->userID !== null) {
-            return back()->with('error', 'This slot has already been taken by another student.');
+        $schedule->update([
+            'userID' => Auth::id() // Links slot to student
+        ]);
+
+        return redirect()->route('student.schedule')->with('success', 'Slot booked successfully!');
+    }
+
+    public function indexSchedules()
+    {
+        /** @var \App\Models\User $user */
+        $user = Auth::user();
+
+        // 1. Fetch data into a plural variable
+        $schedules = \App\Models\PresentationSchedule::with(['evaluations.examiner'])
+            ->where('userID', $user->userID)
+            ->get();
+
+        // 2. FIX: compact must match the variable name exactly
+        // 3. Ensure the view name matches your file (schedule vs schedules)
+        return view('student.schedule', compact('schedules'));
+    }
+
+    public function viewReport($id)
+    {
+        // Fetch the specific evaluation and its linked submission
+        $evaluation = \App\Models\Evaluation::with('submission.student')->findOrFail($id);
+
+        // Verify the student owns this submission for security
+        if ($evaluation->submission->submitter_id !== Auth::id()) {
+            abort(403, 'Unauthorized access to this report.');
         }
 
-        // Assign the logged-in student's ID to the slot
-        $schedule->update([
-            'userID' => Auth::id()
-        ]);
-
-        return redirect()->route('student.schedule')->with('success', 'You have successfully selected your presentation date.');
+        return view('student.view_report', compact('evaluation'));
     }
 }

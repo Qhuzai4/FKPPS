@@ -2,17 +2,9 @@
 
 @section('content')
 <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
-    <div class="mb-8 flex justify-between items-end">
-        <div>
-            <h1 class="text-2xl font-black text-slate-800 tracking-tight">Presentation Schedule</h1>
-            <p class="text-sm text-slate-500">View your confirmed details or book an available slot.</p>
-        </div>
-
-        @if($schedules->isEmpty())
-            <a href="{{ route('student.available_schedules') }}" class="px-6 py-3 bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-black uppercase rounded-xl transition shadow-lg shadow-indigo-100 flex items-center gap-2">
-                <i class="fa-solid fa-calendar-plus"></i> Book Presentation Slot
-            </a>
-        @endif
+    <div class="mb-8">
+        <h1 class="text-2xl font-black text-slate-800 tracking-tight">My Presentation Schedule</h1>
+        <p class="text-sm text-slate-500">View your finalized presentation details as assigned by the Postgraduate Manager.</p>
     </div>
 
     <div class="bg-white rounded-2xl shadow-sm border border-slate-200 overflow-hidden">
@@ -27,44 +19,58 @@
             </thead>
             <tbody class="divide-y divide-slate-100">
                 @forelse($schedules as $schedule)
-                <tr class="hover:bg-slate-50 transition">
-                    <td class="px-6 py-4">
-                        <span class="px-3 py-1 bg-indigo-50 text-indigo-600 rounded-lg text-[10px] font-black uppercase">
-                            {{ $schedule->type }}
-                        </span>
-                    </td>
-                    <td class="px-6 py-4 text-sm text-slate-600 font-medium">
-                        <div class="flex items-center gap-2 mb-1">
-                            <i class="fa-regular fa-calendar text-slate-400"></i> {{ $schedule->date }}
-                        </div>
-                        <div class="flex items-center gap-2">
-                            <i class="fa-regular fa-clock text-slate-400"></i> {{ $schedule->time }}
-                        </div>
-                    </td>
-                    <td class="px-6 py-4 text-sm text-slate-500 italic">
-                        {{ $schedule->venue }}
-                    </td>
-                    <td class="px-6 py-4">
-                        @forelse($schedule->evaluations as $evaluation)
+                    <tr class="hover:bg-slate-50 transition">
+                        <td class="px-6 py-4">
+                            <span class="px-3 py-1 bg-indigo-50 text-indigo-600 rounded-lg text-[10px] font-black uppercase">
+                                {{ $schedule->type }}
+                            </span>
+                        </td>
+                        <td class="px-6 py-4 text-sm text-slate-600 font-medium">
                             <div class="flex items-center gap-2 mb-1">
-                                <div class="w-1.5 h-1.5 rounded-full bg-green-500"></div>
-                                <span class="text-[11px] font-bold text-slate-700">{{ $evaluation->examiner->lecturerName }}</span>
+                                <i class="fa-regular fa-calendar text-slate-400"></i> {{ $schedule->date }}
                             </div>
-                        @empty
-                            <span class="text-[10px] text-slate-400 uppercase font-black tracking-tighter">Awaiting Nomination</span>
-                        @endforelse
-                    </td>
-                </tr>
+                            <div class="flex items-center gap-2">
+                                <i class="fa-regular fa-clock text-slate-400"></i> {{ $schedule->time }}
+                            </div>
+                        </td>
+                        <td class="px-6 py-4 text-sm text-slate-500 italic uppercase">
+                            {{ $schedule->venue }}
+                        </td>
+                        {{-- resources/views/student/schedule.blade.php --}}
+
+                        <td class="px-6 py-4">
+                            {{-- Check if any evaluation records exist for this schedule --}}
+                            @if($schedule->evaluations && $schedule->evaluations->count() > 0)
+                                <div class="flex flex-col gap-2">
+                                    @foreach($schedule->evaluations as $evaluation)
+                                        <div class="flex items-center gap-2">
+                                            <div class="w-1.5 h-1.5 rounded-full bg-indigo-500"></div>
+                                            <span class="text-[10px] font-black uppercase text-slate-700 tracking-tight">
+                                                {{-- Access the lecturer name through the examiner relationship --}}
+                                                {{ $evaluation->examiner->lecturerName ?? 'Examiner Assigned' }}
+                                            </span>
+                                        </div>
+                                    @endforeach
+                                </div>
+                            @else
+                                {{-- Status appears in red/pulse when count is 0 --}}
+                                <div class="flex items-center gap-2 text-rose-400">
+                                    <i class="fa-solid fa-circle-dot text-[8px] animate-pulse"></i>
+                                    <span class="text-[10px] font-black uppercase tracking-widest">Awaiting Nomination</span>
+                                </div>
+                            @endif
+                        </td>
+                    </tr>
                 @empty
-                <tr>
-                    <td colspan="4" class="px-6 py-20 text-center">
-                        <div class="flex flex-col items-center">
-                            <i class="fa-solid fa-calendar-xmark text-4xl text-slate-200 mb-4"></i>
-                            <p class="text-slate-400 text-sm font-medium">No confirmed presentation schedules found.</p>
-                            <p class="text-slate-300 text-[10px] mt-1">Please book a slot to begin the examiner nomination process.</p>
-                        </div>
-                    </td>
-                </tr>
+                    <tr>
+                        <td colspan="4" class="px-6 py-20 text-center">
+                            <div class="flex flex-col items-center">
+                                <i class="fa-solid fa-hourglass-start text-4xl text-slate-200 mb-4"></i>
+                                <p class="text-slate-400 text-sm font-medium">No confirmed schedule yet.</p>
+                                <p class="text-slate-300 text-[10px] mt-1">Your schedule will appear here once the Manager has finalized your session.</p>
+                            </div>
+                        </td>
+                    </tr>
                 @endforelse
             </tbody>
         </table>

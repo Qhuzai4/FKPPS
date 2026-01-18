@@ -36,14 +36,14 @@ class ExaminerController extends Controller
         return view('examiner.pv01_form', compact('evaluation'));
     }
 
-    public function storeMarking(Request $request)
+    public function storeMarking(Request $request, $id)
     {
-        // 1. Retrieve the evaluation ID from the hidden form field
-        $evaluationId = $request->input('evaluation_id');
-        $evaluation = \App\Models\Evaluation::with('submission')->findOrFail($evaluationId);
+        // 1. Retrieve the evaluation record using the ID from the URL [cite: 2026-01-19]
+        // This fixes the 404 error by matching the route parameter {id}
+        $evaluation = \App\Models\Evaluation::with('submission')->findOrFail($id);
 
         if ($evaluation->submission->submission_type === 'Proposal Defense') {
-            // PD-01 Logic: Chapter comments
+            // PD-01 Logic: Chapter comments [cite: 2026-01-19]
             $data = $request->validate([
                 'chapter1' => 'required|string',
                 'chapter2' => 'required|string',
@@ -53,14 +53,15 @@ class ExaminerController extends Controller
             ]);
             $data['recommendation'] = 'Completed';
         } else {
-            // PV-01 Logic: 1-5 rubric scores and per-section comments
+            // PV-01 Logic: 1-5 rubric scores and per-section comments [cite: 2026-01-19]
+            // Note: Field names must match the slugs in evaluate.blade.php
             $data = $request->validate([
                 'abstract_score'      => 'required|integer|min:1|max:5',
                 'abstract_comment'    => 'required|string',
-                'intro_score'         => 'required|integer|min:1|max:5',
-                'intro_comment'       => 'required|string',
-                'lit_review_score'    => 'required|integer|min:1|max:5',
-                'lit_review_comment'  => 'required|string',
+                'introduction_score'  => 'required|integer|min:1|max:5',
+                'introduction_comment' => 'required|string',
+                'literature_review_score'    => 'required|integer|min:1|max:5',
+                'literature_review_comment'  => 'required|string',
                 'methodology_score'   => 'required|integer|min:1|max:5',
                 'methodology_comment' => 'required|string',
                 'results_score'       => 'required|integer|min:1|max:5',
@@ -70,27 +71,28 @@ class ExaminerController extends Controller
                 'final_comments'      => 'required|string',
             ]);
 
-            // Calculate Average Score across the 6 sections
-            $totalScore = $data['abstract_score'] + $data['intro_score'] + $data['lit_review_score'] +
+            // Calculate Average Score across the 6 sections [cite: 2026-01-19]
+            $totalScore = $data['abstract_score'] + $data['introduction_score'] + $data['literature_review_score'] +
                 $data['methodology_score'] + $data['results_score'] + $data['conclusion_score'];
 
             $avg = $totalScore / 6;
             $data['average_score'] = round($avg, 2);
 
-            // Final recommendation based on average
+            // Final recommendation based on average [cite: 2026-01-19]
             $data['recommendation'] = $avg >= 3 ? 'Passed' : 'Resubmit';
         }
 
-        // 2. Update the evaluation record
+        // 2. Update the evaluation record [cite: 2026-01-19]
         $evaluation->update([
             'marking_data'    => $data,
-            'status'          => 'Completed', // Turns status green on examiner dashboard
+            'status'          => 'Completed', // Turns dashboard status green
             'evaluation_date' => now()
         ]);
 
-        // 3. Update main submission status so student sees 'Evaluated'
+        // 3. Update main submission status so student sees 'Evaluated' [cite: 2026-01-19]
         $evaluation->submission->update(['status' => 'Evaluated']);
 
-        return redirect()->route('examiner.index')->with('success', 'Report submitted successfully!');
+        // Redirect to the examiner index dashboard [cite: 2026-01-19]
+        return redirect()->route('examiner.index')->with('success', 'Evaluation report submitted successfully!');
     }
 }

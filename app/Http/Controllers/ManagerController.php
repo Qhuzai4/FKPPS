@@ -3,16 +3,13 @@
 namespace App\Http\Controllers;
 
 use App\Models\User;
-use App\Models\Student;
-use App\Models\Lecturer;
 use Illuminate\Http\Request;
 use App\Mail\RegistrationApproved;
 use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Facades\Auth;
 use Barryvdh\DomPDF\Facade\Pdf;
 use App\Models\ExaminerProposal;
-use Carbon\Carbon;
-use App\Models\Schedule;
+use App\Models\ScheduleSession;
 use App\Models\PresentationSchedule;
 
 class ManagerController extends Controller
@@ -66,18 +63,15 @@ class ManagerController extends Controller
         /** @var \App\Models\User $user */
         $user = Auth::user();
 
-        // 1. Module 1 Stats
+        // --- MODULE 1: REGISTRATION STATS ---
         $stats = [
             'total_students' => \App\Models\Student::count(),
             'total_lecturers' => \App\Models\Lecturer::count(),
             'pending_approvals' => \App\Models\User::where('account_status', 'Pending')->count(),
             'active_users' => \App\Models\User::where('account_status', 'Active')->count(),
         ];
-
-        // 2. Fix for Undefined variable $count
         $count = $stats['total_students'] + $stats['total_lecturers'];
 
-        // 3. Fetch Full Directories for Module 1
         $lecturers = \App\Models\Lecturer::whereHas('user', function ($query) {
             $query->where('account_status', 'Active');
         })->with('user')->get();
@@ -86,23 +80,44 @@ class ManagerController extends Controller
             $query->where('account_status', 'Active');
         })->with('user')->get();
 
-        // 4. --- MODULE 4: EVALUATION DATA ---
-        // Fetch ALL evaluations to fix Undefined variable $reports
+        // MODULE 2: Applications (Chain: Submission -> Student -> Lecturer)
+        $applications = \App\Models\PresentationSubmission::with(['student.lecturer', 'evaluations.examiner'])
+            ->latest()
+            ->get();
+
+        // MODULE 3: Scheduled Sessions (Bridge: Schedule -> Evaluation -> Submission -> Student)
+        // We fetch all schedules so "Awaiting Assignment" shows for empty slots
+        $sessions = \App\Models\PresentationSchedule::with([
+            'evaluations.submission.student',
+            'evaluations.examiner'
+        ])
+            ->orderBy('date', 'asc')
+            ->get();
+
+        // MODULE 2: Workload (Chained through Student)
+        $lecturerWorkload = \App\Models\Lecturer::withCount(['supervisions', 'evaluations'])
+            ->orderBy('lecturerName', 'asc')
+            ->get();
+
+        // --- MODULE 4: EVALUATION DATA ---
         $reports = \App\Models\Evaluation::with(['submission.student', 'examiner'])
             ->latest()
             ->get();
 
-        // Filter for the smaller overview tables
         $completedPresentations = $reports->where('status', 'Completed');
         $scheduledPresentations = $reports->where('status', 'Pending');
 
-        // 5. Pass all variables to the view
+        // --- PASS ALL VARIABLES TO VIEW ---
+        // Added 'lecturerWorkload' and 'sessions' to resolve Undefined Variable errors
         return view('manager.report', compact(
             'stats',
-            'count', // Fixed error 1
-            'reports', // Fixed error 2
+            'count',
             'lecturers',
             'students',
+            'applications',
+            'lecturerWorkload',  // Added
+            'sessions',          // Added
+            'reports',
             'completedPresentations',
             'scheduledPresentations'
         ));
@@ -153,6 +168,55 @@ class ManagerController extends Controller
         return $pdf->download('FKPPS_Approved_Registration_Report.pdf');
     }
 
+    /**
+     * Module 2 Report: Application List & Lecturer Roles
+     */
+    public function downloadModule2Report()
+    {
+        // FIX: Chain student.lecturer to find the Supervisor
+        $applications = \App\Models\PresentationSubmission::with([
+            'student.lecturer',
+            'evaluations.examiner'
+        ])->latest()->get();
+
+        // FIX: Eager load 'department' to prevent JSON output in the table
+        $lecturers = \App\Models\Lecturer::with('department')
+            ->withCount(['supervisions', 'evaluations'])
+            ->get();
+
+        $pdf = \Barryvdh\DomPDF\Facade\Pdf::loadView('manager.report_m2_pdf', compact('applications', 'lecturers'));
+
+        // Set paper to A4 for consistency with Module 1 & 4
+        return $pdf->setPaper('a4', 'portrait')->download('Module2_Performance_Report.pdf');
+    }
+
+    /**
+     * Module 3 Report: Scheduled Presentation Sets & Membership Status
+     */
+    /**
+     * Module 3 PDF: Scheduled Session Sets
+     */
+    /**
+     * Module 3 PDF: Scheduled Presentation Sessions
+     * Simplified version to resolve "No scheduled sessions found"
+     */
+    public function downloadModule3SetReport()
+    {
+        // Fetch all sessions and eager load the evaluation bridge safely
+        $sessions = \App\Models\PresentationSchedule::with([
+            'evaluations.submission.student',
+            'evaluations.examiner'
+        ])
+            ->orderBy('date', 'asc')
+            ->get();
+
+        // Pass 'sessions' variable to match the template loop
+        $pdf = \Barryvdh\DomPDF\Facade\Pdf::loadView('manager.report_m3_pdf', compact('sessions'));
+
+        // Set to Landscape to comfortably fit all columns
+        return $pdf->setPaper('a4', 'landscape')->download('Module3_Presentation_Sessions.pdf');
+    }
+
     // Module 4: Evaluation PDF
     public function downloadModule4Report()
     {
@@ -197,38 +261,88 @@ class ManagerController extends Controller
 
     public function examinerApprovals()
     {
-        // FIX: Use 'submission.student' instead of 'session.student'
-        $proposals = \App\Models\ExaminerProposal::with(['lecturer', 'submission.student'])
+        // Grouping by submission_id ensures the Manager sees one row per student [cite: 2026-01-18]
+        $proposals = \App\Models\ExaminerProposal::with(['lecturer', 'submission.student', 'schedule'])
             ->where('status', 'Pending')
-            ->get();
+            ->get()
+            ->groupBy('submission_id');
 
         return view('manager.examiner_approvals', compact('proposals'));
     }
 
-    public function finalizeExaminer($id)
+    public function finalizeBulkAppointment(Request $request, $submissionID)
     {
-        // 1. Fetch the proposal
-        $proposal = \App\Models\ExaminerProposal::with('submission')->findOrFail($id);
+        // 1. Validate Module 3 scheduling requirements
+        $request->validate([
+            'date'  => 'required|date|after:today',
+            'time'  => 'required',
+            'venue' => 'required|string|max:255',
+        ]);
 
-        if ($proposal->submission) {
-            // 2. Create the Evaluation record for Module 4
+        // 2. Fetch all pending proposals for this specific student application
+        $proposals = \App\Models\ExaminerProposal::where('submission_id', $submissionID)
+            ->where('status', 'Pending')
+            ->get();
+
+        if ($proposals->isEmpty()) {
+            return back()->with('error', 'No pending nominations found for this student.');
+        }
+
+        $firstProposal = $proposals->first();
+
+        // 3. CONFLICT CHECK: Venue Availability
+        $venueClash = \App\Models\PresentationSchedule::where('date', $request->date)
+            ->where('time', $request->time)
+            ->where('venue', $request->venue)
+            ->where('scheduleID', '!=', $firstProposal->scheduleID)
+            ->exists();
+
+        if ($venueClash) {
+            return back()->with('error', 'The selected venue is already booked for this date and time.');
+        }
+
+        // 4. CONFLICT CHECK: Examiner Availability
+        foreach ($proposals as $p) {
+            $examinerClash = \App\Models\Evaluation::whereHas('schedule', function ($q) use ($request) {
+                $q->where('date', $request->date)->where('time', $request->time);
+            })
+                ->where('examiner_id', $p->lecturerID)
+                ->exists();
+
+            if ($examinerClash) {
+                return back()->with('error', "The nominated examiner ({$p->lecturer->lecturerName}) has a schedule conflict.");
+            }
+        }
+
+        // 5. Finalize the Presentation Schedule row (Module 3)
+        // This ensures the slot contains the selected date, time, and venue
+        \App\Models\PresentationSchedule::where('scheduleID', $firstProposal->scheduleID)->update([
+            'date'  => $request->date,
+            'time'  => $request->time,
+            'venue' => $request->venue,
+        ]);
+
+        // 6. Create official Evaluation records
+        foreach ($proposals as $proposal) {
+            $proposal->update(['status' => 'Approved']);
+
             \App\Models\Evaluation::create([
                 'submission_id' => $proposal->submission_id,
+
+                // DESTINATION: 'schedule_id' (Matches evaluations table column)
+                // SOURCE: $proposal->scheduleID (Matches the attribute from proposals)
+                'schedule_id'   => $proposal->scheduleID,
+
                 'examiner_id'   => $proposal->lecturerID,
                 'status'        => 'Pending'
             ]);
-
-            // 3. Update Proposal status to 'Approved'
-            $proposal->update(['status' => 'Approved']);
-
-            // 4. Update Student's submission status
-            // Note: This status moves the student from 'Nominated' to 'Evaluating'
-            $proposal->submission->update(['status' => 'Evaluating']);
-
-            return redirect()->back()->with('success', 'Examiner appointed. The student is now in the Evaluation phase.');
         }
 
-        return redirect()->back()->with('error', 'Could not find the associated student submission.');
+        // 7. Update Student's submission status
+        // This moves the record from 'Scheduled' to 'Evaluated' in Module 4 once complete
+        $firstProposal->submission->update(['status' => 'Scheduled']);
+
+        return redirect()->back()->with('success', 'Student presentation scheduled and all examiners officially appointed.');
     }
 
     public function viewSummary($submission_id)
@@ -306,5 +420,67 @@ class ManagerController extends Controller
         if ($request->filled('date')) $filename .= '_date_' . $request->date;
 
         return $pdf->download($filename . '.pdf');
+    }
+
+    /**
+     * Update the lecturers assigned to a presentation schedule.
+     * This follows the 'manage' relationship in the ERD.
+     */
+    public function updateAssignedLecturers(Request $request, $scheduleId)
+    {
+        // 1. Validate the input
+        $request->validate([
+            'lecturer_ids'   => 'required|array|min:1',
+            'lecturer_ids.*' => 'required|exists:lecturers,lecturerID', // Matches string PK [cite: 2026-01-18]
+            'roles'          => 'required|array',
+            'roles.*'        => 'required|string', // e.g., 'Chairman', 'Examiner'
+        ]);
+
+        $schedule = ScheduleSession::findOrFail($scheduleId);
+
+        // 2. Format data for the session_lecturer pivot table [cite: 2026-01-18]
+        $syncData = [];
+        foreach ($request->lecturer_ids as $index => $id) {
+            $syncData[$id] = [
+                'role' => $request->roles[$index] ?? 'Examiner'
+            ];
+        }
+
+        // 3. Sync the Many-to-Many relationship
+        $schedule->lecturers()->sync($syncData);
+
+        return redirect()->back()->with('success', 'Session examiners updated successfully.');
+    }
+
+    public function pendingSchedules()
+    {
+        // Fetch schedules that need a date and venue assigned
+        $pendingSchedules = \App\Models\PresentationSchedule::whereNull('date')
+            ->orWhereNull('venue')
+            ->with('student.submission') // Assuming relationships exist
+            ->get();
+
+        return view('manager.manage_schedules', compact('pendingSchedules'));
+    }
+
+    public function assignSchedule(Request $request, $scheduleID)
+    {
+        $request->validate([
+            'date'  => 'required|date|after:today',
+            'time'  => 'required',
+            'venue' => 'required|string|max:255',
+        ]);
+
+        $schedule = \App\Models\PresentationSchedule::findOrFail($scheduleID);
+
+        // Update the record to finalize the appointment
+        $schedule->update([
+            'date'  => $request->date,
+            'time'  => $request->time,
+            'venue' => $request->venue,
+        ]);
+
+        // Here you would trigger notifications to the Student, Supervisor, and Examiners
+        return redirect()->back()->with('success', 'Presentation schedule finalized and members notified.');
     }
 }

@@ -11,6 +11,7 @@
             </div>
         </div>
     @endif
+
     <div class="mb-8">
         <a href="{{ route('student.schedule') }}" class="inline-flex items-center gap-2 text-slate-500 hover:text-indigo-600 transition mb-4 text-xs font-bold uppercase tracking-widest">
             <i class="fa-solid fa-arrow-left"></i> Back to Schedule
@@ -33,18 +34,22 @@
             <tbody class="divide-y divide-slate-100">
                 @forelse($availableSlots as $slot)
                 <tr class="hover:bg-slate-50 transition">
+                    {{-- FIXED: Restored the Type column to fix table alignment --}}
                     <td class="px-6 py-4">
                         <span class="px-3 py-1 bg-indigo-50 text-indigo-600 rounded-lg text-[10px] font-black uppercase">
                             {{ $slot->type }}
                         </span>
                     </td>
                     <td class="px-6 py-4 text-sm text-slate-600 font-medium">
+                        {{-- FIXED: Uses correct date and time columns --}}
                         {{ $slot->date }} at {{ $slot->time }}
                     </td>
                     <td class="px-6 py-4 text-sm text-slate-500 italic">
+                        {{-- FIXED: Uses venue as a string to match presentation_schedules --}}
                         {{ $slot->venue }}
                     </td>
                     <td class="px-6 py-4 text-right">
+                        {{-- FIXED: Pass scheduleID to match the model primary key --}}
                         <button type="button"
                                 onclick="confirmBooking('{{ $slot->scheduleID }}', '{{ $slot->type }}', '{{ $slot->date }}')"
                                 class="px-4 py-2 bg-indigo-600 hover:bg-indigo-700 text-white text-[10px] font-black uppercase rounded-lg transition shadow-md">
@@ -75,8 +80,8 @@ function confirmBooking(id, type, date) {
         text: "You are selecting the " + type + " slot on " + date + ". This action cannot be undone easily.",
         icon: 'question',
         showCancelButton: true,
-        confirmButtonColor: '#4f46e5', // Indigo-600
-        cancelButtonColor: '#64748b', // Slate-500
+        confirmButtonColor: '#4f46e5',
+        cancelButtonColor: '#64748b',
         confirmButtonText: 'Yes, book it!',
         cancelButtonText: 'Cancel',
         customClass: {

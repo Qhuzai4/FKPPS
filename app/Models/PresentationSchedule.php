@@ -8,21 +8,42 @@ class PresentationSchedule extends Model
 {
     protected $table = 'presentation_schedules';
     protected $primaryKey = 'scheduleID';
-    protected $fillable = ['userID', 'type', 'date', 'time', 'venue'];
+    // Ensure 'submission_id' is in fillable if it exists in your table
+    protected $fillable = ['userID', 'submission_id', 'type', 'date', 'time', 'venue'];
 
-    // Relationship: A schedule belongs to a user (student)
+    /**
+     * Relationship: A schedule belongs to a student.
+     */
     public function student()
     {
         return $this->belongsTo(User::class, 'userID', 'userID');
     }
 
     /**
-     * Relationship: A schedule can have multiple evaluations (one per examiner).
-     * This fills the 'Examiners' column in your scheduled.blade.php.
+     * Relationship: Link the schedule to the specific submission.
+     * This fixes the "Call to undefined method" error in the controller.
      */
+    public function submission()
+    {
+        // If your table has a submission_id column:
+        return $this->belongsTo(PresentationSubmission::class, 'submission_id', 'submission_id');
+
+        // IF your table only has userID, use this instead:
+        // return $this->hasOne(PresentationSubmission::class, 'submitter_id', 'userID');
+    }
+
+    /**
+     * Relationship: A schedule has multiple evaluations (examiners).
+     * FIX: Changed foreign key from 'submission_id' to 'schedule_id'.
+     */
+    // app/Models/PresentationSchedule.php
+
     public function evaluations()
     {
-        // Links to the Evaluation model using scheduleID
-        return $this->hasMany(Evaluation::class, 'submission_id', 'scheduleID');
+        /**
+         * FIX: The foreign key in the 'evaluations' table should be 'schedule_id',
+         * not 'submission_id'.
+         */
+        return $this->hasMany(Evaluation::class, 'schedule_id', 'scheduleID');
     }
 }

@@ -65,11 +65,12 @@
                                     @if($hasExaminerTasks)
                                         <div class="h-4 w-[1px] bg-slate-200 mx-2"></div>
 
-                                        <a href="{{ route('examiner.index') }}"
+                                        {{-- Point to a unified Examiner Portal [cite: 2026-01-18] --}}
+                                        <a href="{{ route('lecturer.examiner_portal') }}"
                                         class="px-4 py-2 text-[10px] font-black uppercase tracking-widest transition flex items-center gap-2
-                                        {{ request()->routeIs('examiner.*')
-                                                ? 'text-indigo-600 bg-indigo-50 rounded-lg'
-                                                : 'text-slate-500 hover:text-indigo-600' }}">
+                                        {{ request()->routeIs('lecturer.examiner_portal')
+                                            ? 'text-indigo-600 bg-indigo-50 rounded-lg'
+                                            : 'text-slate-500 hover:text-indigo-600' }}">
                                             <i class="fa-solid fa-file-signature text-xs"></i>
                                             Examiner Role
                                         </a>

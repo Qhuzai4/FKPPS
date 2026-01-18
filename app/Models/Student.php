@@ -21,33 +21,41 @@ class Student extends Model
     ];
 
     /**
-     * Relationship: Fixes the error in Student Dashboard
+     * Relationship: Link to the Lecturer who is this student's Supervisor.
+     * This fixes the RelationNotFoundException in the Manager Report.
      */
+    public function lecturer()
+    {
+        // Links 'lecturerID' (FK in students) to 'lecturerID' (PK in lecturers)
+        return $this->belongsTo(Lecturer::class, 'lecturerID', 'lecturerID');
+    }
+
+    // --- YOUR EXISTING RELATIONSHIPS ---
+
     public function program()
     {
         return $this->belongsTo(Program::class, 'programID', 'programID');
     }
 
-    /**
-     * Relationship: Connects the profile to the main login account
-     */
     public function user()
     {
         return $this->belongsTo(User::class, 'userID', 'userID');
     }
 
-    /**
-     * Relationship: Connects the student to their supervisor (Lecturer)
-     */
     public function supervisor()
     {
         return $this->belongsTo(Lecturer::class, 'lecturerID', 'lecturerID');
     }
 
-    //Student connect to schedule session
     public function schedules()
     {
         return $this->belongsToMany(ScheduleSession::class);
     }
 
+    public function latestSubmission()
+    {
+        // Fix: Tell latestOfMany to use 'submission_id' instead of the default 'id'
+        return $this->hasOne(PresentationSubmission::class, 'submitter_id', 'userID')
+            ->latestOfMany('submission_id');
+    }
 }

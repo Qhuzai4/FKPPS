@@ -13,15 +13,34 @@ return new class extends Migration
     {
         Schema::create('examiner_proposals', function (Blueprint $table) {
             $table->id('proposalID');
+
+            // PERMANENT ADDITION: Link to Module 1 Submissions
+            $table->unsignedBigInteger('submission_id');
+
             $table->string('lecturerID', 20);
+
+            // Link to Module 3 Schedule Slots
             $table->unsignedBigInteger('scheduleID');
+
             $table->enum('status', ['Pending', 'Approved', 'Rejected'])->default('Pending');
             $table->timestamps();
 
-            // Standard foreign key declaration
+            // Foreign key for Submissions
+            $table->foreign('submission_id')
+                ->references('submission_id')
+                ->on('presentation_submissions')
+                ->onDelete('cascade');
+
+            // Foreign key for Lecturers
             $table->foreign('lecturerID')
                 ->references('lecturerID')
                 ->on('lecturers')
+                ->onDelete('cascade');
+
+            // Foreign key for Schedules
+            $table->foreign('scheduleID')
+                ->references('scheduleID')
+                ->on('presentation_schedules')
                 ->onDelete('cascade');
         });
     }

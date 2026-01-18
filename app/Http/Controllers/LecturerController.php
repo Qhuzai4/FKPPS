@@ -7,7 +7,8 @@ use Illuminate\Support\Facades\Auth;
 use App\Models\Lecturer;
 use App\Models\Student;
 use App\Models\PresentationSchedule;
-use App\Models\PresentationSubmission;
+use Illuminate\Support\Facades\Mail;
+use App\Mail\ExaminerAppointedMail;
 
 class LecturerController extends Controller
 {
@@ -19,13 +20,13 @@ class LecturerController extends Controller
 
     public function supervisees()
     {
-        // 1. Get the lecturer profile
-        $lecturer = Lecturer::where('userID', Auth::id())->first();
+        $lecturer = \App\Models\Lecturer::where('userID', Auth::id())->first();
 
-        // 2. Fetch only students assigned to this lecturer
-        $myStudents = Student::where('lecturerID', $lecturer->lecturerID)->get();
+        // This will now execute correctly using 'submission_id'
+        $myStudents = \App\Models\Student::where('lecturerID', $lecturer->lecturerID)
+            ->with(['latestSubmission', 'program'])
+            ->get();
 
-        // 3. Return the specific supervisees view
         return view('lecturer.supervisees', compact('lecturer', 'myStudents'));
     }
 
@@ -76,56 +77,112 @@ class LecturerController extends Controller
 
     public function approveNomination(Request $request)
     {
-        // 1. Validate that 'examiner_ids' is an array and contains at least one ID
+        // 1. Validate: Require exactly 2 examiners as per Module 2
         $request->validate([
             'submission_id' => 'required|exists:presentation_submissions,submission_id',
-            'examiner_ids'   => 'required|array|min:1', // Change to array
+            'examiner_ids'   => 'required|array|min:2|max:2',
             'examiner_ids.*' => 'exists:lecturers,lecturerID',
         ]);
 
         $submission = \App\Models\PresentationSubmission::findOrFail($request->submission_id);
 
-        // 2. Find the student's presentation schedule [cite: 2026-01-18]
-        $schedule = \App\Models\PresentationSchedule::where('userID', $submission->submitter_id)
-            ->latest()
-            ->first();
+        // 2. Placeholder Logic: Create schedule if it doesn't exist yet
+        $schedule = \App\Models\PresentationSchedule::firstOrCreate(
+            ['userID' => $submission->submitter_id],
+            [
+                'type'  => $submission->submission_type,
+                'date'  => null, // Manager will fill this in Module 3
+                'time'  => null,
+                'venue' => null
+            ]
+        );
 
-        if (!$schedule) {
-            return back()->with('error', 'No presentation schedule found. The student must book a slot first.');
-        }
-
-        // 3. Loop through each selected examiner and create a proposal
+        // 3. Create proposals for each selected examiner
         foreach ($request->examiner_ids as $lecturerID) {
-            \App\Models\ExaminerProposal::create([
-                'submission_id' => $request->submission_id,
-                'lecturerID'    => $lecturerID,
-                'scheduleID'    => $schedule->scheduleID,
-                'status'        => 'Pending',
-            ]);
+            \App\Models\ExaminerProposal::updateOrCreate(
+                [
+                    'submission_id' => $request->submission_id,
+                    'lecturerID'    => $lecturerID
+                ],
+                [
+                    'scheduleID'    => $schedule->scheduleID,
+                    'status'        => 'Pending'
+                ]
+            );
         }
 
-        // 4. Update submission status so it moves to the Manager's list
-        $submission->update(['status' => 'Nominated']);
+        // 4. Update status: Alert Manager to finalize the appointment
+        $submission->update(['status' => 'Approved']);
 
-        return back()->with('success', count($request->examiner_ids) . ' examiners nominated and sent to Manager.');
+        return back()->with('success', 'Approved! Examiners nominated. The Manager has been notified to set the schedule.');
     }
 
     public function finalizeExaminer($id)
     {
-        $proposal = \App\Models\ExaminerProposal::findOrFail($id);
+        // 1. Find the proposal and its related submission/schedule [cite: 2026-01-19]
+        $proposal = \App\Models\ExaminerProposal::with('submission')->findOrFail($id);
 
-        // 1. Mark proposal as approved
+        // 2. Mark proposal as approved [cite: 2026-01-19]
         $proposal->update(['status' => 'Approved']);
 
-        // 2. Create the official Evaluation record
+        // 3. Create the official Evaluation record [cite: 2026-01-19]
         \App\Models\Evaluation::create([
             'submission_id' => $proposal->submission_id,
-            'examiner_id'   => $proposal->lecturerID, // Ensure this is the string(20) ID
+            'examiner_id'   => $proposal->lecturerID,
             'status'        => 'Pending'
         ]);
 
-        return redirect()->back()->with('success', 'Examiner officially appointed.');
+        // FIX: Define the $schedule variable
+        // We fetch the schedule linked to the student's submission [cite: 2026-01-19]
+        $schedule = \App\Models\PresentationSchedule::with(['evaluations.examiner.user'])
+            ->where('submission_id', $proposal->submission_id)
+            ->first();
+
+        // 4. Send emails if the schedule exists [cite: 2026-01-19]
+        if ($schedule) {
+            foreach ($schedule->evaluations as $evaluation) {
+                $examinerEmail = $evaluation->examiner->user->email ?? null; // Safely get email
+
+                if ($examinerEmail) {
+                    // The mailable now has a valid $schedule object to pull data from
+                    \Illuminate\Support\Facades\Mail::to($examinerEmail)
+                        ->send(new \App\Mail\ExaminerAppointedMail($schedule));
+                }
+            }
+        }
+
+        return redirect()->back()->with('success', 'Examiner officially appointed and notified.');
     }
 
-    
+    public function examinerPortal()
+    {
+        $lecturerID = Auth::user()->lecturer->lecturerID;
+
+        $evaluations = \App\Models\Evaluation::with(['submission.student', 'schedule'])
+            ->where('examiner_id', $lecturerID)
+            ->get();
+
+        // Use the folder name 'examiner' as seen in your file explorer
+        return view('examiner.index', compact('evaluations'));
+    }
+
+    public function showEvaluationForm($id)
+    {
+        // Fetch specifically one evaluation record by ID
+        $evaluation = \App\Models\Evaluation::with(['submission.student'])->findOrFail($id);
+
+        // Pass the singular 'evaluation' variable to the view
+        return view('lecturer.evaluate', compact('evaluation'));
+    }
+
+    public function viewProgress($submissionID)
+    {
+        // Fetch the submission and its examiner evaluations
+        $submission = \App\Models\PresentationSubmission::with([
+            'student',
+            'evaluations.examiner'
+        ])->findOrFail($submissionID);
+
+        return view('lecturer.view_progress', compact('submission'));
+    }
 }

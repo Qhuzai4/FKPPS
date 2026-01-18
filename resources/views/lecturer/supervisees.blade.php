@@ -35,7 +35,14 @@
                             <span class="px-2 py-1 rounded-lg text-[10px] font-bold uppercase bg-amber-50 text-amber-600">Pending Presentation</span>
                         </td>
                         <td class="px-6 py-4 text-right">
-                            <a href="#" class="text-indigo-600 hover:text-indigo-900 font-bold text-xs uppercase tracking-tighter">View Progress</a>
+                            @if($student->latestSubmission)
+                                <a href="{{ route('lecturer.view_progress', $student->latestSubmission->submission_id) }}"
+                                class="text-indigo-600 hover:text-indigo-900 font-bold text-xs uppercase tracking-tighter">
+                                    View Progress
+                                </a>
+                            @else
+                                <span class="text-slate-300 font-bold text-[10px] uppercase italic">No Submission</span>
+                            @endif
                         </td>
                     </tr>
                 @empty
