@@ -43,4 +43,11 @@ class Student extends Model
     {
         return $this->belongsTo(Lecturer::class, 'lecturerID', 'lecturerID');
     }
+
+    //Student connect to schedule session
+    public function schedules()
+    {
+        return $this->belongsToMany(ScheduleSession::class);
+    }
+
 }

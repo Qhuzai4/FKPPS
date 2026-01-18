@@ -3,9 +3,11 @@
 namespace App\Models;
 
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Notifications\Notifiable;
 
 class Lecturer extends Model
 {
+    use Notifiable;
     protected $table = 'lecturers';
     protected $primaryKey = 'lecturerID';
     public $incrementing = false;
@@ -38,4 +40,20 @@ class Lecturer extends Model
     {
         return $this->belongsTo(User::class, 'userID', 'userID');
     }
+
+    //Relationship to schedule session
+    public function schedules()
+    {
+        return $this->hasMany(ScheduleSession::class);
+    }
+
+     // New: Many-to-Many with schedule sessions
+    public function sessions()
+    {
+        return $this->belongsToMany(ScheduleSession::class, 'session_lecturer', 'lecturerid', 'sessionid')
+                    ->withPivot('role')
+                    ->withTimestamps();
+    }
+
+
 }

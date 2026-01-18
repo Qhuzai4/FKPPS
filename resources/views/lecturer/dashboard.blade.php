@@ -32,5 +32,20 @@
             <i class="fa-solid fa-graduation-cap absolute -right-4 -bottom-4 text-white opacity-10 text-9xl rotate-12"></i>
         </div>
     </div>
+
+    <!-- Manage Schedules Card -->
+    <div class="mt-8 bg-white rounded-2xl shadow-sm border border-gray-200 p-6 hover:shadow-md transition">
+        <div class="flex items-center justify-between mb-4">
+            <div class="bg-indigo-100 p-3 rounded-lg text-indigo-600 text-2xl">
+                <i class="fa-solid fa-calendar-days"></i>
+            </div>
+        </div>
+        <h3 class="text-gray-500 text-sm font-medium uppercase tracking-wider">My Schedules</h3>
+        <p class="text-gray-500 text-sm mt-2">View all your assigned schedules including students, venues, and times.</p>
+        <a href="{{ route('lecturer.schedules.index') }}" 
+        class="mt-4 w-full inline-flex justify-center items-center px-4 py-2 bg-indigo-600 text-white rounded-lg hover:bg-indigo-700 transition font-medium">
+            Go to Schedules
+        </a>
+    </div>
 </div>
 @endsection

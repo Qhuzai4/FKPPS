@@ -10,6 +10,7 @@ use App\Http\Controllers\LecturerController;
 use App\Http\Controllers\ProfileController;
 use App\Http\Controllers\PasswordResetController;
 use App\Http\Controllers\ExaminerController;
+use App\Http\Controllers\ScheduleSessionController;
 
 // --- 1. Public Routes ---
 Route::get('/', function () {
@@ -113,6 +114,78 @@ Route::middleware(['auth'])->group(function () {
         Route::post('/schedule/select', [StudentController::class, 'selectSchedule'])->name('student.select_schedule');
     });
 
+
+    // Manager Schedule Sessions
+    Route::middleware(['auth', 'can:access-manager'])
+    ->prefix('manager')
+    ->group(function () {
+
+    // Dashboard / Manage Schedules
+    Route::get('/manageSchedule', [ScheduleSessionController::class, 'index'])
+        ->name('manager.manageSchedule');
+
+    // Create Schedule
+    Route::get('/createSchedule', [ScheduleSessionController::class, 'create'])
+        ->name('manager.createSchedule');
+    Route::post('/schedules', [ScheduleSessionController::class, 'store'])
+        ->name('manager.schedules.store');
+
+    // Edit / Update Schedule
+    Route::get('/editSchedule/{schedule}', [ScheduleSessionController::class, 'edit'])
+        ->name('manager.editSchedule');
+    Route::put('/schedules/{schedule}', [ScheduleSessionController::class, 'update'])
+        ->name('manager.schedules.update');
+
+    // Update Venue inline
+    Route::patch('/schedules/{schedule}/venue', [VenueController::class, 'updateScheduleVenue'])
+        ->name('manager.updateVenue');
+
+    // Assign / Update Lecturer inline
+    Route::patch('/schedules/{schedule}/lecturer', [AssignLecturerController::class, 'update'])
+        ->name('manager.updateLecturer');  
+    });
+
+    //Schedule Report
+    Route::prefix('manager')->middleware(['auth', 'role:manager'])->group(function () {
+    // View the report
+    Route::get('/confirmed-schedules', [ManagerController::class, 'confirmedSchedulesReport'])
+        ->name('manager.confirmedSchedulesReport');
+
+    // Download as PDF
+    Route::get('/confirmed-schedules/download', [ManagerController::class, 'downloadConfirmedSchedulesReport'])
+        ->name('manager.downloadConfirmedSchedulesReport');
+    });
+
+    // Student Schedule Sessions
+    Route::middleware(['auth', 'can:access-student'])
+        ->prefix('student')
+        ->group(function () {
+
+            Route::get('/ViewSchedule', [ScheduleSessionController::class, 'studentIndex'])
+            ->name('student.ViewSchedule');
+            Route::get('/my-schedules', [StudentScheduleController::class, 'index'])->name('student.schedules');
+    });
+
+    // Lecturer Schedule Sessions
+    Route::middleware(['auth', 'can:access-lecturer'])
+    ->prefix('lecturer')
+    ->group(function () {
+
+         Route::get('/ViewSchedule', [ScheduleSessionController::class, 'lecturerIndex'])
+        ->name('lecturer.ViewSchedule');
+
+        Route::get('/detailSession/{schedule}', [ScheduleSessionController::class, 'lecturerShow'])
+        ->name('lecturer.detailSession');
+
+        Route::patch('/schedules/{schedule}/lecturer', [AssignLecturerController::class, 'update'])
+        ->name('manager.updateLecturer');
+
+        Route::get('/my-schedules', [LecturerScheduleController::class, 'index'])->name('lecturer.schedules');
+
+
+});
+
+  
     Route::get('/change-password', function () {
         return view('auth.change-password');
     })->name('password.change');
