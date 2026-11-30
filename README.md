@@ -1,59 +1,99 @@
-<p align="center"><a href="https://laravel.com" target="_blank"><img src="https://raw.githubusercontent.com/laravel/art/master/logo-lockup/5%20SVG/2%20CMYK/1%20Full%20Color/laravel-logolockup-cmyk-red.svg" width="400" alt="Laravel Logo"></a></p>
+# FK Postgraduate Presentation System (FKPPS)
 
-<p align="center">
-<a href="https://github.com/laravel/framework/actions"><img src="https://github.com/laravel/framework/workflows/tests/badge.svg" alt="Build Status"></a>
-<a href="https://packagist.org/packages/laravel/framework"><img src="https://img.shields.io/packagist/dt/laravel/framework" alt="Total Downloads"></a>
-<a href="https://packagist.org/packages/laravel/framework"><img src="https://img.shields.io/packagist/v/laravel/framework" alt="Latest Stable Version"></a>
-<a href="https://packagist.org/packages/laravel/framework"><img src="https://img.shields.io/packagist/l/laravel/framework" alt="License"></a>
-</p>
+A web-based academic management system built for the Faculty of Computing (FK), Universiti Malaysia Pahang Al-Sultan Abdullah (UMPSA) to streamline postgraduate proposal defense and project presentation workflows.
 
-## About Laravel
+## Overview
 
-Laravel is a web application framework with expressive, elegant syntax. We believe development must be an enjoyable and creative experience to be truly fulfilling. Laravel takes the pain out of development by easing common tasks used in many web projects, such as:
+FKPPS centralizes and automates the end-to-end postgraduate presentation lifecycle—from candidate registration and document submission to session scheduling, examiner allocation, evaluation grading, and automated result reporting.
 
-- [Simple, fast routing engine](https://laravel.com/docs/routing).
-- [Powerful dependency injection container](https://laravel.com/docs/container).
-- Multiple back-ends for [session](https://laravel.com/docs/session) and [cache](https://laravel.com/docs/cache) storage.
-- Expressive, intuitive [database ORM](https://laravel.com/docs/eloquent).
-- Database agnostic [schema migrations](https://laravel.com/docs/migrations).
-- [Robust background job processing](https://laravel.com/docs/queues).
-- [Real-time event broadcasting](https://laravel.com/docs/broadcasting).
+## Core Modules & Features
 
-Laravel is accessible, powerful, and provides tools required for large, robust applications.
+1. **User Profile Management**
+   - Role-based authentication and access control (Students, Examiners, Coordinators/Managers).
+   - Account registration approval workflows and secure profile/password management.
+2. **Presentation Submission**
+   - Digital submission portal for postgraduate proposal defense and presentation documents.
+   - Submission status tracking for candidates and coordinators.
+3. **Scheduling & Allocations**
+   - Structured presentation session scheduling.
+   - Examiner appointment and panel allocation workflows.
+4. **Evaluation & Reporting**
+   - Digital evaluation forms for examiners to record marks and feedback.
+   - Official evaluation report generation in PDF format using **DomPDF**.
+   - Automated email notifications alerting students once evaluation results are published.
 
-## Learning Laravel
+## Tech Stack
 
-Laravel has the most extensive and thorough [documentation](https://laravel.com/docs) and video tutorial library of all modern web application frameworks, making it a breeze to get started with the framework. You can also check out [Laravel Learn](https://laravel.com/learn), where you will be guided through building a modern Laravel application.
+- **Backend Framework:** Laravel (PHP)
+- **Database:** MySQL
+- **Frontend:** HTML5, CSS3, Laravel Blade
+- **PDF Generation:** barryvdh/laravel-dompdf
 
-If you don't feel like reading, [Laracasts](https://laracasts.com) can help. Laracasts contains thousands of video tutorials on a range of topics including Laravel, modern PHP, unit testing, and JavaScript. Boost your skills by digging into our comprehensive video library.
+## Getting Started
 
-## Laravel Sponsors
+### Prerequisites
 
-We would like to extend our thanks to the following sponsors for funding Laravel development. If you are interested in becoming a sponsor, please visit the [Laravel Partners program](https://partners.laravel.com).
+- PHP >= 8.1
+- Composer
+- MySQL / MariaDB (e.g., via XAMPP or Laravel Herd)
+- Node.js & NPM (if compiling frontend assets)
 
-### Premium Partners
+### Installation
 
-- **[Vehikl](https://vehikl.com)**
-- **[Tighten Co.](https://tighten.co)**
-- **[Kirschbaum Development Group](https://kirschbaumdevelopment.com)**
-- **[64 Robots](https://64robots.com)**
-- **[Curotec](https://www.curotec.com/services/technologies/laravel)**
-- **[DevSquad](https://devsquad.com/hire-laravel-developers)**
-- **[Redberry](https://redberry.international/laravel-development)**
-- **[Active Logic](https://activelogic.com)**
+1. **Clone the repository:**
+   ```bash
+   git clone [https://github.com/](https://github.com/)<your-username>/<fkpps-repo>.git
+   cd <fkpps-repo>
+   ```
 
-## Contributing
+2. **Install PHP dependencies:**
+   ```bash
+   composer install
+   ```
 
-Thank you for considering contributing to the Laravel framework! The contribution guide can be found in the [Laravel documentation](https://laravel.com/docs/contributions).
+3. **Configure environment variables:**
+   ```bash
+   cp .env.example .env
+   php artisan key:generate
+   ```
 
-## Code of Conduct
+4. **Set up the database & mail settings in `.env`:**
+   Update the following keys in your `.env` file to match your local MySQL and SMTP configuration:
+   ```env
+   DB_CONNECTION=mysql
+   DB_HOST=127.0.0.1
+   DB_PORT=3306
+   DB_DATABASE=fkpps
+   DB_USERNAME=root
+   DB_PASSWORD=
 
-In order to ensure that the Laravel community is welcoming to all, please review and abide by the [Code of Conduct](https://laravel.com/docs/contributions#code-of-conduct).
+   MAIL_MAILER=smtp
+   MAIL_HOST=<your-smtp-host>
+   MAIL_PORT=587
+   MAIL_USERNAME=<your-email>
+   MAIL_PASSWORD=<your-app-password>
+   ```
 
-## Security Vulnerabilities
+5. **Run database migrations (and seeders, if applicable):**
+   ```bash
+   php artisan migrate --seed
+   ```
 
-If you discover a security vulnerability within Laravel, please send an e-mail to Taylor Otwell via [taylor@laravel.com](mailto:taylor@laravel.com). All security vulnerabilities will be promptly addressed.
+6. **Create the storage symlink (for uploaded presentation files):**
+   ```bash
+   php artisan storage:link
+   ```
 
-## License
+### Running the Application
 
-The Laravel framework is open-sourced software licensed under the [MIT license](https://opensource.org/licenses/MIT).
+Start the local development server:
+
+```bash
+php artisan serve
+```
+
+Visit `http://127.0.0.1:8000` in your browser.
+
+## Author
+
+- **Mohd Nur Qhuzairey Bin Ruslan** — [GitHub Profile](https://github.com/<your-username>)
